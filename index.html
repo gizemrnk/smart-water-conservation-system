@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GRUP 13 - SMART WATER CONSERVATION SYSTEM</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Industrial SCADA Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #040d1a;
+            --bg-panel: rgba(7, 22, 43, 0.85);
+            --glow-cyan: #00e5ff;
+            --glow-blue: #0077ff;
+            --glow-green: #00ff9d;
+            --glow-amber: #ffb300;
+            --glow-red: #ff2a5f;
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            background-image: 
+                radial-gradient(circle at 50% 45%, rgba(0, 119, 255, 0.14) 0%, transparent 65%),
+                linear-gradient(rgba(0, 229, 255, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 229, 255, 0.035) 1px, transparent 1px);
+            background-size: 100% 100%, 26px 26px, 26px 26px;
+            color: #e2f1ff;
+            font-family: 'Rajdhani', sans-serif;
+            overflow-x: hidden;
+        }
+
+        .font-orbitron { font-family: 'Orbitron', sans-serif; }
+        .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+
+        /* Angled Geometric SCADA Header Banner */
+        .scada-banner {
+            background: linear-gradient(180deg, rgba(0, 119, 255, 0.28) 0%, rgba(0, 229, 255, 0.12) 100%);
+            border-bottom: 2px solid var(--glow-cyan);
+            clip-path: polygon(0 0, 100% 0, 94% 100%, 6% 100%);
+            box-shadow: 0 6px 25px rgba(0, 229, 255, 0.25);
+        }
+
+        /* HUD Panel with Glowing Corner Brackets */
+        .hud-panel {
+            background: var(--bg-panel);
+            border: 1px solid rgba(0, 229, 255, 0.24);
+            position: relative;
+            box-shadow: inset 0 0 22px rgba(0, 119, 255, 0.08);
+        }
+
+        .hud-panel::before, .hud-panel::after {
+            content: '';
+            position: absolute;
+            width: 11px;
+            height: 11px;
+            border-color: var(--glow-cyan);
+            border-style: solid;
+            pointer-events: none;
+        }
+        .hud-panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+        .hud-panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+        /* Circular SVG Gauges */
+        .gauge-svg { transform: rotate(-90deg); }
+        .gauge-bg { fill: none; stroke: rgba(0, 229, 255, 0.12); stroke-width: 8; }
+        .gauge-progress {
+            fill: none;
+            stroke: var(--glow-cyan);
+            stroke-width: 8;
+            stroke-linecap: round;
+            stroke-dasharray: 251.2;
+            stroke-dashoffset: 80;
+            transition: stroke-dashoffset 0.5s ease, stroke 0.3s ease;
+            filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.6));
+        }
+
+        /* SVG Pipe Flow Animations */
+        .pipe-base {
+            fill: none;
+            stroke: rgba(0, 119, 255, 0.24);
+            stroke-width: 14;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .pipe-flow {
+            fill: none;
+            stroke: var(--glow-cyan);
+            stroke-width: 5;
+            stroke-dasharray: 12 10;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            animation: waterFlow 0.9s linear infinite;
+            filter: drop-shadow(0 0 6px var(--glow-cyan));
+            transition: stroke 0.3s ease;
+        }
+
+        @keyframes waterFlow {
+            to { stroke-dashoffset: -22; }
+        }
+
+        .pipe-flow.warning {
+            stroke: var(--glow-amber);
+            filter: drop-shadow(0 0 8px var(--glow-amber));
+        }
+
+        .pipe-flow.stopped {
+            animation-play-state: paused;
+            stroke: var(--glow-red);
+            filter: drop-shadow(0 0 10px var(--glow-red));
+        }
+
+        @keyframes flashCritical {
+            0%, 100% { box-shadow: 0 0 12px rgba(255, 42, 95, 0.35); border-color: #ff2a5f; }
+            50% { box-shadow: 0 0 28px rgba(255, 42, 95, 0.85); border-color: #ff8fa3; }
+        }
+
+        .animate-critical {
+            animation: flashCritical 0.9s infinite;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: rgba(4, 13, 26, 0.6); }
+        ::-webkit-scrollbar-thumb { background: rgba(0, 229, 255, 0.35); border-radius: 2px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between select-none">
+
+    <!-- TOP SCADA HEADER -->
+    <header class="w-full px-4 py-2 border-b border-cyan-500/25 bg-[#041226]/90 flex flex-wrap items-center justify-between gap-3 relative z-20">
+        <!-- Left: Live API Status & Data Source Switcher -->
+        <div class="flex items-center gap-2">
+            <div class="flex items-center bg-[#020a16] p-0.5 rounded border border-cyan-500/40 font-mono-tech text-[11px]">
+                <button onclick="setDataSource('DEMO')" id="src-demo" class="px-2.5 py-1 rounded bg-cyan-500/25 text-cyan-200 border border-cyan-400/60 font-bold cursor-pointer transition">
+                    DEMO SIM
+                </button>
+                <button onclick="setDataSource('LIVE')" id="src-live" class="px-2.5 py-1 rounded text-slate-400 hover:text-emerald-300 font-bold cursor-pointer transition">
+                    LIVE ESP32
+                </button>
+            </div>
+            <div id="api-sync-pill" class="flex items-center gap-2 bg-cyan-950/60 border border-cyan-400/40 px-2.5 py-1.5 rounded text-xs font-mono-tech text-cyan-300 shadow-inner">
+                <span id="api-sync-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#00ff9d]"></span>
+                <span id="api-sync-text">SIMULATION MODE (2s)</span>
+            </div>
+        </div>
+
+        <!-- Center: Slanted Geometric Title -->
+        <div class="scada-banner px-8 py-2 text-center mx-auto lg:mx-0">
+            <h1 class="font-orbitron text-sm md:text-lg font-extrabold tracking-widest text-white drop-shadow-[0_0_10px_rgba(0,229,255,0.85)]">
+                GRUP 13 - SMART WATER CONSERVATION SYSTEM
+            </h1>
+            <p class="font-mono-tech text-[10px] tracking-[0.2em] text-cyan-300 uppercase">
+                REAL-TIME TELEMETRY &amp; LEAK DETECTION SCADA
+            </p>
+        </div>
+
+        <!-- Right: Operator Simulation Controls & Live Clock -->
+        <div class="flex flex-wrap items-center gap-2">
+            <div id="sim-controls-box" class="flex items-center gap-1 bg-[#020a16] p-1 rounded border border-cyan-500/30">
+                <button onclick="setMode('NORMAL')" id="btn-normal" class="px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/60 hover:bg-emerald-500/30 transition cursor-pointer">
+                    Normal Operation
+                </button>
+                <button onclick="setMode('WARNING')" id="btn-warning" class="px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-300 border border-amber-400/40 hover:bg-amber-500/25 transition cursor-pointer">
+                    Micro-Leak (&gt;30m)
+                </button>
+                <button onclick="setMode('BURST')" id="btn-burst" class="px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-300 border border-rose-400/40 hover:bg-rose-500/25 transition cursor-pointer">
+                    Pipe Burst (3s)
+                </button>
+                <button onclick="manualReset()" class="px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-200 border border-cyan-400/50 hover:bg-cyan-500/30 transition cursor-pointer">
+                    Manual Reset
+                </button>
+            </div>
+
+            <div class="font-mono-tech text-right pl-2 border-l border-cyan-500/20 leading-tight">
+                <div id="scada-date" class="text-[10px] text-slate-400">2026-12-15</div>
+                <div id="scada-time" class="text-xs font-semibold text-cyan-300">01:04:00</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN 3-COLUMN SCADA COMMAND GRID -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 p-3.5">
+
+        <!-- ================= COLUMN 1: LEFT (3 COLS) ================= -->
+        <div class="lg:col-span-3 flex flex-col gap-3.5">
+
+            <!-- 1. Live Sensor Gauges Card -->
+            <section class="hud-panel rounded p-3">
+                <div class="flex items-center justify-between border-b border-cyan-500/20 pb-1.5 mb-2.5">
+                    <h2 class="font-orbitron text-[11px] font-bold tracking-wider text-cyan-300">▸ LIVE SENSOR TELEMETRY</h2>
+                    <span class="font-mono-tech text-[10px] text-slate-400">FILTERED</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <!-- Line Pressure Gauge -->
+                    <div class="bg-[#040d1a]/70 border border-cyan-500/15 rounded p-2 flex flex-col items-center text-center">
+                        <div class="relative w-24 h-24 flex items-center justify-center">
+                            <svg class="gauge-svg w-24 h-24" viewBox="0 0 100 100">
+                                <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+                                <circle class="gauge-progress" id="gauge-pressure-ring" cx="50" cy="50" r="40"></circle>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                <span id="val-pressure" class="font-orbitron text-base font-bold text-white">3.40</span>
+                                <span class="font-mono-tech text-[10px] text-cyan-300">Bar</span>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold text-slate-200 mt-1">Line Pressure</span>
+                        <span class="font-mono-tech text-[9px] text-slate-400">pressure_bar | P_MIN: 1.2</span>
+                    </div>
+
+                    <!-- Flow Rate Gauge -->
+                    <div class="bg-[#040d1a]/70 border border-cyan-500/15 rounded p-2 flex flex-col items-center text-center">
+                        <div class="relative w-24 h-24 flex items-center justify-center">
+                            <svg class="gauge-svg w-24 h-24" viewBox="0 0 100 100">
+                                <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+                                <circle class="gauge-progress" id="gauge-flow-ring" cx="50" cy="50" r="40"></circle>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                <span id="val-flow" class="font-orbitron text-base font-bold text-white">4.8</span>
+                                <span class="font-mono-tech text-[10px] text-cyan-300">L/min</span>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold text-slate-200 mt-1">Flow Rate</span>
+                        <span class="font-mono-tech text-[9px] text-slate-400">flow_rate_lpm | Q_MAX: 15.0</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Daily Water Consumption Bar Chart -->
+            <section class="hud-panel rounded p-3">
+                <div class="flex items-center justify-between border-b border-cyan-500/20 pb-1.5 mb-2">
+                    <h2 class="font-orbitron text-[11px] font-bold tracking-wider text-cyan-300">▸ DAILY CONSUMPTION (L)</h2>
+                    <span class="font-mono-tech text-[10px] text-slate-400">HOURLY LOG</span>
+                </div>
+                <div class="relative h-36 w-full">
+                    <canvas id="consumptionBarChart"></canvas>
+                </div>
+            </section>
+
+            <!-- 3. Pressure vs Flow Stability Line Chart -->
+            <section class="hud-panel rounded p-3 flex-1 flex flex-col">
+                <div class="flex items-center justify-between border-b border-cyan-500/20 pb-1.5 mb-2">
+                    <h2 class="font-orbitron text-[11px] font-bold tracking-wider text-cyan-300">▸ PRESSURE VS FLOW STABILITY</h2>
+                    <span class="font-mono-tech text-[10px] text-emerald-400">MOVING AVG</span>
+                </div>
+                <div class="relative flex-1 min-h-[145px] w-full">
+                    <canvas id="stabilityLineChart"></canvas>
+                </div>
+            </section>
+        </div>
+
+        <!-- ================= COLUMN 2: CENTER (6 COLS) ================= -->
+        <div class="lg:col-span-6 flex flex-col gap-3.5">
+
+            <!-- Top 4 KPI Mini-Cards -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div class="hud-panel rounded p-2.5 flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-full border-2 border-cyan-400 flex items-center justify-center font-orbitron text-xs font-bold text-cyan-300 shadow-[0_0_10px_rgba(0,229,255,0.3)] shrink-0">
+                        VOL
+                    </div>
+                    <div>
+                        <div class="text-[10px] uppercase font-semibold text-slate-400">Total Volume</div>
+                        <div id="kpi-volume" class="font-orbitron text-sm font-bold text-white">1,248 L</div>
+                    </div>
+                </div>
+
+                <div class="hud-panel rounded p-2.5 flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-full border-2 border-emerald-400 flex items-center justify-center font-orbitron text-xs font-bold text-emerald-300 shadow-[0_0_10px_rgba(0,255,157,0.3)] shrink-0">
+                        %
+                    </div>
+                    <div>
+                        <div class="text-[10px] uppercase font-semibold text-slate-400">Conservation</div>
+                        <div class="font-orbitron text-sm font-bold text-emerald-400">78.4%</div>
+                    </div>
+                </div>
+
+                <div class="hud-panel rounded p-2.5 flex items-center gap-2.5" id="card-burst">
+                    <div class="w-9 h-9 rounded-full border-2 border-rose-400/70 flex items-center justify-center font-orbitron text-xs font-bold text-rose-300 shrink-0">
+                        3s
+                    </div>
+                    <div>
+                        <div class="text-[10px] uppercase font-semibold text-slate-400">burst_counter</div>
+                        <div id="kpi-burst" class="font-orbitron text-sm font-bold text-white">0 / 3s</div>
+                    </div>
+                </div>
+
+                <div class="hud-panel rounded p-2.5 flex items-center gap-2.5" id="card-timer">
+                    <div class="w-9 h-9 rounded-full border-2 border-amber-400/70 flex items-center justify-center font-orbitron text-xs font-bold text-amber-300 shrink-0">
+                        30m
+                    </div>
+                    <div>
+                        <div class="text-[10px] uppercase font-semibold text-slate-400">flow_timer</div>
+                        <div id="kpi-timer" class="font-orbitron text-sm font-bold text-white">0 / 1800s</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Pipe Network & Valve Topology Schematic -->
+            <section class="hud-panel rounded p-3 flex-1 flex flex-col justify-between bg-[radial-gradient(circle_at_center,rgba(0,119,255,0.16)_0%,rgba(4,13,26,0.92)_85%)]">
+                <div class="flex items-center justify-between border-b border-cyan-500/20 pb-1.5">
+                    <h2 class="font-orbitron text-[11px] font-bold tracking-wider text-cyan-300">▸ INTERACTIVE PIPE NETWORK &amp; VALVE TOPOLOGY</h2>
+                    <span id="topology-status-badge" class="font-mono-tech text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-300">
+                        MODE: NORMAL OPERATION
+                    </span>
+                </div>
+
+                <!-- Schematic Viewport -->
+                <div class="relative flex-1 min-h-[290px] flex items-center justify-center my-1 overflow-hidden">
+
+                    <!-- Dynamic Alert Banner -->
+                    <div id="alert-banner" class="hidden absolute top-2 left-1/2 -translate-x-1/2 w-[94%] px-3.5 py-2 rounded border backdrop-blur-md z-20 flex items-center justify-between gap-2">
+                        <span id="alert-banner-text" class="font-orbitron text-[11px] font-bold tracking-wide"></span>
+                        <span class="font-mono-tech text-[10px] shrink-0 opacity-80">POST /api/v1/alerts</span>
+                    </div>
+
+                    <!-- Floating HUD Callout 1: Sensors -->
+                    <div class="hidden sm:block absolute top-[18%] left-[17%] bg-[#041226]/90 border border-cyan-400/70 border-l-4 px-2.5 py-1.5 rounded text-[10px] font-mono-tech shadow-[0_0_15px_rgba(0,229,255,0.2)] z-10">
+                        <div class="text-cyan-300 font-bold">YF-S201 &amp; ANALOG P-SENSOR</div>
+                        <div>Pressure: <span id="callout-p" class="text-white font-semibold">3.40 Bar</span></div>
+                        <div>Flow Rate: <span id="callout-f" class="text-white font-semibold">4.8 L/min</span></div>
+                    </div>
+
+                    <!-- Floating HUD Callout 2: Automatic Valve -->
+                    <div class="hidden sm:block absolute top-[18%] right-[14%] bg-[#041226]/90 border border-cyan-400/70 border-l-4 px-2.5 py-1.5 rounded text-[10px] font-mono-tech shadow-[0_0_15px_rgba(0,229,255,0.2)] z-10">
+                        <div class="text-cyan-300 font-bold">AUTOMATIC MAIN VALVE</div>
+                        <div>Valve State: <strong id="callout-valve" class="text-emerald-400">OPEN</strong></div>
+                        <div>Actuator: <span id="callout-actuator" class="text-slate-300">MECHATRONIC READY</span></div>
+                    </div>
+
+                    <!-- Floating HUD Callout 3: Distribution Zones -->
+                    <div class="hidden sm:block absolute bottom-[6%] left-1/2 -translate-x-1/2 bg-[#041226]/90 border border-cyan-400/50 px-3 py-1 rounded text-[10px] font-mono-tech z-10">
+                        ZONES (A / B / C): <span id="callout-zones" class="text-emerald-400 font-semibold">ACTIVE FLOW</span> &nbsp;|&nbsp; MICRO-LEAK THRESHOLD: &gt; 0.5 L/min
+                    </div>
+
+                    <!-- SVG Pipe Network Diagram -->
+                    <svg class="w-full h-full max-h-[310px]" viewBox="0 0 660 280" preserveAspectRatio="xMidYMid meet">
+                        <defs>
+                            <filter id="cyberGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                <feGaussianBlur stdDeviation="3" result="blur"/>
+                                <feMerge>
+                                    <feMergeNode in="blur"/>
+                                    <feMergeNode in="SourceGraphic"/>
+                                </feMerge>
+                            </filter>
+                        </defs>
+
+                        <!-- Isometric Floor Grid -->
+                        <polygon points="70,242 585,242 630,195 115,195" fill="rgba(0, 119, 255, 0.06)" stroke="rgba(0, 229, 255, 0.2)" stroke-width="1"/>
+
+                        <!-- Main Water Tank -->
+                        <g transform="translate(28, 92)">
+                            <rect x="0" y="16" width="68" height="98" rx="6" fill="rgba(0, 119, 255, 0.2)" stroke="#00e5ff" stroke-width="2"/>
+                            <rect x="4" y="38" width="60" height="72" rx="4" fill="rgba(0, 229, 255, 0.35)"/>
+                            <text x="34" y="10" fill="#00e5ff" font-family="Orbitron" font-size="9" font-weight="bold" text-anchor="middle">MAIN TANK</text>
+                            <text x="34" y="78" fill="#ffffff" font-family="JetBrains Mono" font-size="11" font-weight="bold" text-anchor="middle">92%</text>
+                        </g>
+
+                        <!-- Upstream Pipe (Tank -> Sensor -> Valve) -->
+                        <path class="pipe-base" d="M 96 155 L 365 155" />
+                        <path id="pipe-upstream" class="pipe-flow" d="M 96 155 L 365 155" />
+
+                        <!-- Downstream Distribution Manifold (Valve -> Zone A, Zone B, Zone C) -->
+                        <path class="pipe-base" d="M 365 155 L 445 155 L 445 80 L 550 80" />
+                        <path class="pipe-base" d="M 445 155 L 550 155" />
+                        <path class="pipe-base" d="M 445 155 L 445 225 L 550 225" />
+
+                        <path id="pipe-zone-a" class="pipe-flow" d="M 365 155 L 445 155 L 445 80 L 550 80" />
+                        <path id="pipe-zone-b" class="pipe-flow" d="M 445 155 L 550 155" />
+                        <path id="pipe-zone-c" class="pipe-flow" d="M 445 155 L 445 225 L 550 225" />
+
+                        <!-- Sensor Node (YF-S201 Flow + Analog Pressure) -->
+                        <g transform="translate(205, 155)" filter="url(#cyberGlow)">
+                            <circle cx="0" cy="0" r="20" fill="#041226" stroke="#00e5ff" stroke-width="2.5"/>
+                            <text x="0" y="-2" fill="#00e5ff" font-family="Orbitron" font-size="8" font-weight="bold" text-anchor="middle">YF-S201</text>
+                            <text x="0" y="9" fill="#ffffff" font-family="JetBrains Mono" font-size="8" text-anchor="middle">P / Q</text>
+                        </g>
+
+                        <!-- Automatic Main Valve Node -->
+                        <g transform="translate(340, 155)" filter="url(#cyberGlow)">
+                            <polygon id="valve-bowtie" points="-20,-15 20,15 20,-15 -20,15" fill="#041226" stroke="#00ff9d" stroke-width="2.5"/>
+                            <circle id="valve-center" cx="0" cy="0" r="7" fill="#00ff9d"/>
+                            <text x="0" y="29" fill="#ffffff" font-family="Orbitron" font-size="9" font-weight="bold" text-anchor="middle">MAIN VALVE</text>
+                        </g>
+
+                        <!-- Distribution Zones A, B, C -->
+                        <g transform="translate(550, 65)">
+                            <rect x="0" y="0" width="76" height="30" rx="4" fill="#071830" stroke="#00e5ff" stroke-width="1.5"/>
+                            <text x="38" y="19" fill="#e2f1ff" font-family="Orbitron" font-size="10" font-weight="bold" text-anchor="middle">ZONE A</text>
+                        </g>
+                        <g transform="translate(550, 140)">
+                            <rect x="0" y="0" width="76" height="30" rx="4" fill="#071830" stroke="#00e5ff" stroke-width="1.5"/>
+                            <text x="38" y="19" fill="#e2f1ff" font-family="Orbitron" font-size="10" font-weight="bold" text-anchor="middle">ZONE B</text>
+                        </g>
+                        <g transform="translate(550, 210)">
+                            <rect x="0" y="0" width="76" height="30" rx="4" fill="#071830" stroke="#00e5ff" stroke-width="1.5"/>
+                            <text x="38" y="19" fill="#e2f1ff" font-family="Orbitron" font-size="10" font-weight="bold" text-anchor="middle">ZONE C</text>
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- Bottom Algorithm Rule Bar -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1.5 border-t border-cyan-500/20 font-mono-tech text-[10px]">
+                    <div class="bg-[#040d1a]/80 border border-cyan-500/20 px-2 py-1 rounded text-center">
+                        <span class="text-slate-400 block">BURST RULE</span>
+                        <span class="text-rose-300 font-semibold">P&lt;1.2 &amp; Q&gt;15 (3s)</span>
+                    </div>
+                    <div class="bg-[#040d1a]/80 border border-cyan-500/20 px-2 py-1 rounded text-center">
+                        <span class="text-slate-400 block">MICRO-LEAK RULE</span>
+                        <span class="text-amber-300 font-semibold">0.5&lt;Q&lt;15 (1800s)</span>
+                    </div>
+                    <div class="bg-[#040d1a]/80 border border-cyan-500/20 px-2 py-1 rounded text-center">
+                        <span class="text-slate-400 block">AUTO-RESET</span>
+                        <span class="text-emerald-300 font-semibold">Q &lt; 0.5 L/min</span>
+                    </div>
+                    <div class="bg-[#040d1a]/80 border border-cyan-500/20 px-2 py-1 rounded text-center">
+                        <span class="text-slate-400 block">LOOP CYCLE</span>
+                        <span class="text-cyan-300 font-semibold">SLEEP 1s / TX 2s</span>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ================= COLUMN 3: RIGHT (3 COLS) ================= -->
+        <div class="lg:col-span-3 flex flex-col gap-3.5">
+
+            <!-- 1. Water Conservation Efficiency Card -->
+            <section class="hud-panel rounded p-3">
+                <div class="flex items-center justify-between border-b border-cyan-500/20 pb-1.5 mb-2.5">
+                    <h2 class="font-orbitron text-[11px] font-bold tracking-wider text-cyan-300">▸ CONSERVATION EFFICIENCY</h2>
+                    <span class="font-mono-tech text-[10px] text-emerald-400">OPTIMAL</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="relative w-24 h-24 shrink-0">
+                        <canvas id="efficiencyDonutChart"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span class="font-orbitron text-sm font-extrabold text-cyan-300">78.4%</span>
+                            <span class="font-mono-tech text-[8px] text-slate-400">SAVED</span>
+                        </div>
+                    </div>
+                    <div class="flex-1 flex flex-col gap-2">
+                        <div class="bg-[#040d1a]/80 border-l-2 border-cyan-400 px-2.5 py-1.5 rounded-r">
+                            <span class="text-[10px] text-slate-400 block">Water Saved (Monthly)</span>
+                            <strong class="font-orbitron text-xs text-white">4,520 Liters</strong>
+                        </div>
+                        <div class="bg-[#040d1a]/80 border-l-2 border-emerald-400 px-2.5 py-1.5 rounded-r">
+                            <span class="text-[10px] text-slate-400 block">Est. Cost Reduction</span>
+                            <strong class="font-orbitron text-xs text-emerald-400">-42.5% Bill</strong>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. System Event & Alert Log Table + CSV Export -->
+            <section class="hud-panel rounded p-3 flex-1 flex flex-col">
+                <div class="flex items-center justify-between border-b border-cyan-500/20 pb-1.5 mb-2">
+                    <h2 class="font-orbitron text-[11px] font-bold tracking-wider text-cyan-300">▸ SYSTEM EVENT &amp; ALERT LOG</h2>
+                    <button onclick="exportAuditCSV()" class="bg-gradient-to-r from-blue-600/50 to-cyan-500/50 hover:from-blue-500/70 hover:to-cyan-400/70 border border-cyan-300 text-white font-mono-tech text-[10px] font-semibold px-2 py-0.5 rounded shadow-[0_0_10px_rgba(0,229,255,0.3)] transition cursor-pointer">
+                        ⬇ Export Audit Report (.CSV)
+                    </button>
+                </div>
+
+                <div class="overflow-y-auto max-h-40 flex-1">
+                    <table class="w-full text-left border-collapse font-mono-tech text-[10px]">
+                        <thead class="sticky top-0 bg-[#06152b] text-cyan-300 border-b border-cyan-500/30">
+                            <tr>
+                                <th class="py-1 px-1">TIME</th>
+                                <th class="py-1 px-1">TYPE</th>
+                                <th class="py-1 px-1">P/Q</th>
+                                <th class="py-1 px-1">VALVE</th>
+                            </tr>
+                        </thead>
+                        <tbody id="event-log-tbody" class="divide-y divide-cyan-500/10">
+                            <!-- Rows injected dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 3. Leak Prevention & Scenario Matrix Summary Card -->
+            <section class="hud-panel rounded p-3">
+                <div class="flex items-center justify-between border-b border-cyan-500/20 pb-1.5 mb-2">
+                    <h2 class="font-orbitron text-[11px] font-bold tracking-wider text-cyan-300">▸ SCENARIO MATRIX RULES</h2>
+                    <span class="font-mono-tech text-[9px] text-slate-400">HYBRID LOGIC</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 font-mono-tech text-[10px]">
+                    <div id="rule-faucet" class="bg-[#040d1a]/80 border border-emerald-500/40 rounded p-1.5 flex items-center justify-between">
+                        <span class="text-slate-200">Std Faucet</span>
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#00ff9d]"></span>
+                    </div>
+                    <div id="rule-washer" class="bg-[#040d1a]/80 border border-emerald-500/40 rounded p-1.5 flex items-center justify-between">
+                        <span class="text-slate-200">Washer Cycle</span>
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#00ff9d]"></span>
+                    </div>
+                    <div id="rule-burst" class="bg-[#040d1a]/80 border border-cyan-500/25 rounded p-1.5 flex items-center justify-between">
+                        <span class="text-slate-300">Pipe Burst</span>
+                        <span id="dot-rule-burst" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    </div>
+                    <div id="rule-micro" class="bg-[#040d1a]/80 border border-cyan-500/25 rounded p-1.5 flex items-center justify-between">
+                        <span class="text-slate-300">Micro-Leak</span>
+                        <span id="dot-rule-micro" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <script>
+        /**
+         * GRUP 13 - SMART WATER CONSERVATION SYSTEM
+         * SCADA Real-Time Telemetry & Hybrid Leak Detection Engine
+         * Thresholds synced with Algorithm Guide: P_MIN = 1.2 Bar, Q_MAX = 15.0 L/min
+         */
+        const P_MIN = 1.2;
+        const Q_MAX = 15.0;
+        let dataSource = 'DEMO'; // 'DEMO' or 'LIVE'
+
+        let systemState = {
+            mode: 'NORMAL',          // 'NORMAL', 'WARNING', 'BURST'
+            pressure_bar: 3.40,
+            flow_rate_lpm: 4.8,
+            valve_state: 'OPEN',     // 'OPEN' or 'CLOSED'
+            is_locked: false,
+            burst_counter: 0,
+            continuous_flow_timer: 0,
+            total_volume_liters: 1248
+        };
+
+        let eventLogs = [
+            { time: '19:01:12', type: 'TELEMETRY', p: '3.42', q: '4.7', valve: 'OPEN', badge: 'text-cyan-300' },
+            { time: '19:01:44', type: 'TELEMETRY', p: '3.38', q: '5.0', valve: 'OPEN', badge: 'text-cyan-300' },
+            { time: '19:02:18', type: 'TELEMETRY', p: '3.41', q: '4.6', valve: 'OPEN', badge: 'text-cyan-300' },
+            { time: '19:02:50', type: 'TELEMETRY', p: '3.40', q: '4.8', valve: 'OPEN', badge: 'text-cyan-300' }
+        ];
+
+        let consumptionChart, stabilityChart, efficiencyDonut;
+
+        // Toggle between DEMO SIM and LIVE ESP32 Backend
+        function setDataSource(src) {
+            dataSource = src;
+            const btnDemo = document.getElementById('src-demo');
+            const btnLive = document.getElementById('src-live');
+            const syncText = document.getElementById('api-sync-text');
+            const syncDot = document.getElementById('api-sync-dot');
+            const simBox = document.getElementById('sim-controls-box');
+
+            if (src === 'DEMO') {
+                btnDemo.className = 'px-2.5 py-1 rounded bg-cyan-500/25 text-cyan-200 border border-cyan-400/60 font-bold cursor-pointer transition';
+                btnLive.className = 'px-2.5 py-1 rounded text-slate-400 hover:text-emerald-300 font-bold cursor-pointer transition';
+                syncText.textContent = 'SIMULATION MODE (2s)';
+                syncDot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_#00e5ff]';
+                ['btn-normal', 'btn-warning', 'btn-burst'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+            } else {
+                btnLive.className = 'px-2.5 py-1 rounded bg-emerald-500/25 text-emerald-200 border border-emerald-400/60 font-bold cursor-pointer transition';
+                btnDemo.className = 'px-2.5 py-1 rounded text-slate-400 hover:text-cyan-300 font-bold cursor-pointer transition';
+                syncText.textContent = 'LIVE API: /api/v1/status (2s)';
+                syncDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#00ff9d]';
+                ['btn-normal', 'btn-warning', 'btn-burst'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            }
+        }
+
+        // Update Live SCADA Clock
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('scada-date').textContent = now.toISOString().slice(0, 10);
+            document.getElementById('scada-time').textContent = now.toTimeString().slice(0, 8);
+        }
+
+        // Initialize Chart.js Visualizations
+        function initCharts() {
+            Chart.defaults.color = '#94a3b8';
+            Chart.defaults.font.family = "'JetBrains Mono', monospace";
+            Chart.defaults.font.size = 9;
+
+            // 1. Daily Consumption Bar Chart
+            consumptionChart = new Chart(document.getElementById('consumptionBarChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['08h', '10h', '12h', '14h', '16h', '18h', 'NOW'],
+                    datasets: [{
+                        label: 'Liters',
+                        data: [145, 210, 185, 160, 195, 220, 133],
+                        backgroundColor: 'rgba(0, 229, 255, 0.35)',
+                        borderColor: '#00e5ff',
+                        borderWidth: 1,
+                        borderRadius: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { grid: { color: 'rgba(0, 229, 255, 0.08)' }, beginAtZero: true }
+                    }
+                }
+            });
+
+            // 2. Dual-Axis Pressure vs Flow Stability Line Chart
+            stabilityChart = new Chart(document.getElementById('stabilityLineChart'), {
+                type: 'line',
+                data: {
+                    labels: ['-16s', '-14s', '-12s', '-10s', '-8s', '-6s', '-4s', '-2s', 'NOW'],
+                    datasets: [
+                        {
+                            label: 'Flow (L/m)',
+                            data: [4.9, 5.1, 4.7, 4.8, 5.0, 4.6, 4.9, 4.7, 4.8],
+                            borderColor: '#00e5ff',
+                            backgroundColor: 'rgba(0, 229, 255, 0.12)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 2
+                        },
+                        {
+                            label: 'Press (Bar)',
+                            data: [3.4, 3.38, 3.42, 3.41, 3.39, 3.43, 3.40, 3.41, 3.40],
+                            borderColor: '#00ff9d',
+                            backgroundColor: 'rgba(0, 255, 157, 0.06)',
+                            borderWidth: 2,
+                            fill: false,
+                            tension: 0.35,
+                            pointRadius: 2,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: { boxWidth: 10, padding: 6, color: '#e2f1ff' }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { grid: { color: 'rgba(0, 229, 255, 0.08)' }, min: 0, max: 22 },
+                        y1: { position: 'right', grid: { drawOnChartArea: false }, min: 0, max: 5 }
+                    }
+                }
+            });
+
+            // 3. Conservation Efficiency Donut Chart
+            efficiencyDonut = new Chart(document.getElementById('efficiencyDonutChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Saved', 'Used'],
+                    datasets: [{
+                        data: [78.4, 21.6],
+                        backgroundColor: ['#00e5ff', 'rgba(0, 119, 255, 0.2)'],
+                        borderColor: ['#00e5ff', 'rgba(0, 229, 255, 0.25)'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '74%',
+                    plugins: { legend: { display: false }, tooltip: { enabled: false } }
+                }
+            });
+        }
+
+        // Operator Simulation Mode Switcher
+        function setMode(newMode) {
+            if (systemState.is_locked && newMode !== 'NORMAL') return;
+            systemState.mode = newMode;
+
+            if (newMode === 'NORMAL') {
+                manualReset();
+            } else if (newMode === 'WARNING') {
+                systemState.is_locked = false;
+                systemState.valve_state = 'OPEN';
+                systemState.burst_counter = 0;
+                systemState.continuous_flow_timer = 1800;
+                systemState.pressure_bar = 3.15;
+                systemState.flow_rate_lpm = 1.0;
+
+                showAlertBanner('WARNING', 'WARNING: Continuous Micro-Leak Detected (>30 min) - Valve Remains OPEN');
+                updatePipesAndValve('WARNING');
+                updateScenarioDots('WARNING');
+
+                document.getElementById('topology-status-badge').textContent = 'MODE: MICRO-LEAK WARNING';
+                document.getElementById('topology-status-badge').className = 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400 text-amber-300';
+
+                pushLog('WARNING', systemState.pressure_bar.toFixed(2), systemState.flow_rate_lpm.toFixed(1), 'OPEN', 'text-amber-300');
+                updateDashboardUI();
+            } else if (newMode === 'BURST') {
+                systemState.burst_counter = 0;
+                document.getElementById('topology-status-badge').textContent = 'MODE: VALIDATING BURST (3s)...';
+                document.getElementById('topology-status-badge').className = 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400 text-rose-300';
+            }
+        }
+
+        // Manual Reset Operator Action
+        async function manualReset() {
+            systemState.mode = 'NORMAL';
+            systemState.is_locked = false;
+            systemState.valve_state = 'OPEN';
+            systemState.burst_counter = 0;
+            systemState.continuous_flow_timer = 0;
+            systemState.pressure_bar = 3.40;
+            systemState.flow_rate_lpm = 4.8;
+
+            const banner = document.getElementById('alert-banner');
+            banner.classList.add('hidden');
+            banner.classList.remove('animate-critical');
+
+            updatePipesAndValve('NORMAL');
+            updateScenarioDots('NORMAL');
+
+            document.getElementById('topology-status-badge').textContent = 'MODE: NORMAL OPERATION';
+            document.getElementById('topology-status-badge').className = 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-300';
+
+            pushLog('RESET', systemState.pressure_bar.toFixed(2), systemState.flow_rate_lpm.toFixed(1), 'OPEN', 'text-emerald-300');
+            updateDashboardUI();
+
+            if (dataSource === 'LIVE') {
+                try {
+                    await fetch('/api/v1/reset', { method: 'POST' });
+                } catch (e) { console.error(e); }
+            }
+        }
+
+        // Trigger Critical Pipe Burst Lockout
+        function triggerCriticalBurst() {
+            systemState.is_locked = true;
+            systemState.valve_state = 'CLOSED';
+
+            showAlertBanner('CRITICAL', 'CRITICAL: Main Pipe Burst! Valve CLOSED Automatically - Awaiting Manual Reset');
+            updatePipesAndValve('BURST');
+            updateScenarioDots('BURST');
+
+            document.getElementById('topology-status-badge').textContent = 'MODE: CRITICAL LOCKOUT (CLOSED)';
+            document.getElementById('topology-status-badge').className = 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-rose-600/30 border border-rose-500 text-rose-200 font-bold';
+
+            pushLog('CRITICAL', systemState.pressure_bar.toFixed(2), systemState.flow_rate_lpm.toFixed(1), 'CLOSED', 'text-rose-400 font-bold');
+            updateDashboardUI();
+        }
+
+        // Display Alert Overlay Banner
+        function showAlertBanner(severity, message) {
+            const banner = document.getElementById('alert-banner');
+            const textEl = document.getElementById('alert-banner-text');
+            textEl.textContent = message;
+            banner.classList.remove('hidden', 'animate-critical');
+
+            if (severity === 'WARNING') {
+                banner.className = 'absolute top-2 left-1/2 -translate-x-1/2 w-[94%] px-3.5 py-2 rounded border backdrop-blur-md z-20 flex items-center justify-between gap-2 bg-amber-500/20 border-amber-400 text-amber-300 shadow-[0_0_20px_rgba(255,179,0,0.3)]';
+            } else {
+                banner.className = 'absolute top-2 left-1/2 -translate-x-1/2 w-[94%] px-3.5 py-2 rounded border backdrop-blur-md z-20 flex items-center justify-between gap-2 bg-rose-600/25 border-rose-500 text-rose-200 animate-critical';
+            }
+        }
+
+        // Update SVG Pipes & Valve Colors
+        function updatePipesAndValve(visualState) {
+            const pipes = [
+                document.getElementById('pipe-upstream'),
+                document.getElementById('pipe-zone-a'),
+                document.getElementById('pipe-zone-b'),
+                document.getElementById('pipe-zone-c')
+            ];
+            const bowtie = document.getElementById('valve-bowtie');
+            const center = document.getElementById('valve-center');
+
+            pipes.forEach(p => p.className.baseVal = 'pipe-flow');
+
+            if (visualState === 'NORMAL') {
+                bowtie.setAttribute('stroke', '#00ff9d');
+                center.setAttribute('fill', '#00ff9d');
+            } else if (visualState === 'WARNING') {
+                pipes.forEach(p => p.classList.add('warning'));
+                bowtie.setAttribute('stroke', '#ffb300');
+                center.setAttribute('fill', '#ffb300');
+            } else if (visualState === 'BURST') {
+                pipes.forEach(p => p.classList.add('stopped'));
+                bowtie.setAttribute('stroke', '#ff2a5f');
+                center.setAttribute('fill', '#ff2a5f');
+            }
+        }
+
+        // Highlight Active Scenario Rule in Matrix Card
+        function updateScenarioDots(mode) {
+            const dotBurst = document.getElementById('dot-rule-burst');
+            const dotMicro = document.getElementById('dot-rule-micro');
+
+            dotBurst.className = mode === 'BURST'
+                ? 'w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_#ff2a5f] animate-ping'
+                : 'w-2 h-2 rounded-full bg-slate-600';
+
+            dotMicro.className = mode === 'WARNING'
+                ? 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#ffb300] animate-pulse'
+                : 'w-2 h-2 rounded-full bg-slate-600';
+        }
+
+        // 2-Second Real-Time Telemetry Sync Loop
+        async function telemetryLoop() {
+            if (dataSource === 'LIVE') {
+                try {
+                    const res = await fetch('/api/v1/status');
+                    const data = await res.json();
+                    const st = data.state;
+
+                    systemState.pressure_bar = Number(st.pressure_bar);
+                    systemState.flow_rate_lpm = Number(st.flow_rate_lpm);
+                    systemState.valve_state = st.valve_status;
+                    systemState.total_volume_liters += Math.round(systemState.flow_rate_lpm / 30);
+
+                    // Sync Event Log table with real backend data.logs
+                    if (Array.isArray(data.logs)) {
+                        eventLogs = data.logs.map(item => {
+                            const typeText = (item.type || 'TELEMETRY').toUpperCase();
+                            let badgeClass = 'text-cyan-300';
+                            if (typeText.includes('CRITICAL') || typeText.includes('BURST')) {
+                                badgeClass = 'text-rose-400 font-bold';
+                            } else if (typeText.includes('WARN') || typeText.includes('MICRO')) {
+                                badgeClass = 'text-amber-300';
+                            } else if (typeText.includes('RESET')) {
+                                badgeClass = 'text-emerald-300';
+                            }
+
+                            const pVal = item.pressure !== undefined && item.pressure !== null
+                                ? Number(item.pressure).toFixed(2)
+                                : '--';
+                            const qVal = item.flow !== undefined && item.flow !== null
+                                ? Number(item.flow).toFixed(1)
+                                : '--';
+
+                            const valveVal = item.valve || (
+                                typeText.includes('CRITICAL') || typeText.includes('BURST')
+                                    ? 'CLOSED'
+                                    : st.valve_status
+                            );
+
+                            return {
+                                time: item.time || '--:--:--',
+                                type: typeText,
+                                p: pVal,
+                                q: qVal,
+                                valve: valveVal,
+                                badge: badgeClass,
+                                message: item.message || ''
+                            };
+                        });
+                        renderEventTable();
+                    }
+
+                    document.getElementById('api-sync-text').textContent = 'LIVE ESP32 CONNECTED';
+                    document.getElementById('api-sync-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#00ff9d]';
+
+                    if (st.alert_type === 'CRITICAL' || st.valve_status === 'CLOSED') {
+                        systemState.mode = 'BURST';
+                        systemState.is_locked = true;
+                        showAlertBanner('CRITICAL', st.message || 'CRITICAL: Main Pipe Burst! Valve CLOSED');
+                        updatePipesAndValve('BURST');
+                        updateScenarioDots('BURST');
+                        document.getElementById('topology-status-badge').textContent = 'LIVE: CRITICAL LOCKOUT (CLOSED)';
+                        document.getElementById('topology-status-badge').className = 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-rose-600/30 border border-rose-500 text-rose-200 font-bold';
+                    } else if (st.alert_type === 'WARNING') {
+                        systemState.mode = 'WARNING';
+                        systemState.is_locked = false;
+                        showAlertBanner('WARNING', st.message || 'WARNING: Micro-Leak Detected');
+                        updatePipesAndValve('WARNING');
+                        updateScenarioDots('WARNING');
+                        document.getElementById('topology-status-badge').textContent = 'LIVE: MICRO-LEAK WARNING';
+                        document.getElementById('topology-status-badge').className = 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400 text-amber-300';
+                    } else {
+                        systemState.mode = 'NORMAL';
+                        systemState.is_locked = false;
+                        document.getElementById('alert-banner').classList.add('hidden');
+                        updatePipesAndValve('NORMAL');
+                        updateScenarioDots('NORMAL');
+                        document.getElementById('topology-status-badge').textContent = 'LIVE: ESP32 TELEMETRY ACTIVE';
+                        document.getElementById('topology-status-badge').className = 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-300';
+                    }
+                } catch (err) {
+                    document.getElementById('api-sync-text').textContent = 'WAITING FOR SERVER...';
+                    document.getElementById('api-sync-dot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+                    return;
+                }
+            } else {
+                // DEMO SIMULATION MODE
+                if (systemState.is_locked) {
+                    systemState.pressure_bar = 0.25;
+                    systemState.flow_rate_lpm = 0.0;
+                    updateDashboardUI();
+                    return;
+                }
+
+                if (systemState.mode === 'NORMAL') {
+                    systemState.pressure_bar = +(3.40 + (Math.random() * 0.14 - 0.07)).toFixed(2);
+                    systemState.flow_rate_lpm = +(4.8 + (Math.random() * 0.6 - 0.3)).toFixed(1);
+                    systemState.burst_counter = 0;
+                    systemState.continuous_flow_timer = 0;
+                    systemState.total_volume_liters += 1;
+                } else if (systemState.mode === 'WARNING') {
+                    systemState.pressure_bar = +(3.15 + (Math.random() * 0.08 - 0.04)).toFixed(2);
+                    systemState.flow_rate_lpm = +(1.0 + (Math.random() * 0.16 - 0.08)).toFixed(1);
+                    systemState.continuous_flow_timer += 2;
+                } else if (systemState.mode === 'BURST') {
+                    systemState.pressure_bar = +(0.40 + (Math.random() * 0.15)).toFixed(2);
+                    systemState.flow_rate_lpm = +(18.5 + (Math.random() * 2.0)).toFixed(1);
+                    systemState.burst_counter += 1;
+
+                    if (systemState.burst_counter >= 3) {
+                        triggerCriticalBurst();
+                    }
+                }
+            }
+
+            // Update Stability Line Chart
+            const nowLabel = new Date().toTimeString().slice(0, 8);
+            stabilityChart.data.labels.push(nowLabel);
+            stabilityChart.data.datasets[0].data.push(systemState.flow_rate_lpm);
+            stabilityChart.data.datasets[1].data.push(systemState.pressure_bar);
+            if (stabilityChart.data.labels.length > 9) {
+                stabilityChart.data.labels.shift();
+                stabilityChart.data.datasets[0].data.shift();
+                stabilityChart.data.datasets[1].data.shift();
+            }
+            stabilityChart.update('none');
+
+            updateDashboardUI();
+        }
+
+        // Sync Gauges, KPIs, and Callouts
+        function updateDashboardUI() {
+            const circumference = 251.2;
+
+            // Pressure Gauge (Max 5.0 Bar)
+            const pRatio = Math.min(1, Math.max(0, systemState.pressure_bar / 5.0));
+            const pRing = document.getElementById('gauge-pressure-ring');
+            pRing.style.strokeDashoffset = circumference * (1 - pRatio);
+            pRing.style.stroke = systemState.pressure_bar < P_MIN ? '#ff2a5f' : '#00e5ff';
+            document.getElementById('val-pressure').textContent = systemState.pressure_bar.toFixed(2);
+
+            // Flow Gauge (Max 25.0 L/min)
+            const fRatio = Math.min(1, Math.max(0, systemState.flow_rate_lpm / 25.0));
+            const fRing = document.getElementById('gauge-flow-ring');
+            fRing.style.strokeDashoffset = circumference * (1 - fRatio);
+            fRing.style.stroke = systemState.flow_rate_lpm > Q_MAX ? '#ff2a5f' : (systemState.mode === 'WARNING' ? '#ffb300' : '#00e5ff');
+            document.getElementById('val-flow').textContent = systemState.flow_rate_lpm.toFixed(1);
+
+            // Center KPI Cards
+            document.getElementById('kpi-volume').textContent = systemState.total_volume_liters.toLocaleString() + ' L';
+            document.getElementById('kpi-burst').textContent = `${systemState.burst_counter} / 3s`;
+            document.getElementById('kpi-timer').textContent = `${systemState.continuous_flow_timer} / 1800s`;
+
+            // Floating HUD Callouts
+            document.getElementById('callout-p').textContent = `${systemState.pressure_bar.toFixed(2)} Bar`;
+            document.getElementById('callout-f').textContent = `${systemState.flow_rate_lpm.toFixed(1)} L/min`;
+
+            const valveEl = document.getElementById('callout-valve');
+            const actEl = document.getElementById('callout-actuator');
+            const zonesEl = document.getElementById('callout-zones');
+
+            if (systemState.valve_state === 'OPEN') {
+                valveEl.textContent = 'OPEN';
+                valveEl.className = 'text-emerald-400 font-bold';
+                actEl.textContent = 'MECHATRONIC READY';
+                zonesEl.textContent = systemState.mode === 'WARNING' ? 'MICRO-LEAK FLOW' : 'ACTIVE FLOW';
+                zonesEl.className = systemState.mode === 'WARNING' ? 'text-amber-300 font-semibold' : 'text-emerald-400 font-semibold';
+            } else {
+                valveEl.textContent = 'CLOSED';
+                valveEl.className = 'text-rose-400 font-bold';
+                actEl.textContent = 'SHUTOFF LOCKED';
+                zonesEl.textContent = 'ISOLATED (0 FLOW)';
+                zonesEl.className = 'text-rose-400 font-semibold';
+            }
+        }
+
+        // Push Entry to Event Log Table
+        function pushLog(type, p, q, valve, badgeClass) {
+            const timeStr = new Date().toTimeString().slice(0, 8);
+            eventLogs.unshift({ time: timeStr, type, p, q, valve, badge: badgeClass });
+            if (eventLogs.length > 20) eventLogs.pop();
+            renderEventTable();
+        }
+
+        function renderEventTable() {
+            const tbody = document.getElementById('event-log-tbody');
+            tbody.innerHTML = eventLogs.map(item => `
+                <tr class="hover:bg-cyan-500/10" title="${(item.message || '').replace(/"/g, '&quot;')}">
+                    <td class="py-1 px-1 text-slate-300">${item.time}</td>
+                    <td class="py-1 px-1 ${item.badge}">${item.type}</td>
+                    <td class="py-1 px-1 text-slate-200">${item.p}B / ${item.q}L</td>
+                    <td class="py-1 px-1 ${item.valve === 'CLOSED' ? 'text-rose-400 font-bold' : 'text-emerald-400'}">${item.valve}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Export Audit Report (.CSV)
+        function exportAuditCSV() {
+            const headers = ['Timestamp', 'Event_Type', 'Pressure_Bar', 'Flow_Rate_LPM', 'Valve_State', 'Burst_Counter', 'Continuous_Flow_Timer_Sec'];
+            const rows = eventLogs.map(r => [
+                r.time,
+                r.type,
+                r.p,
+                r.q,
+                r.valve,
+                systemState.burst_counter,
+                systemState.continuous_flow_timer
+            ]);
+
+            const csvString = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+            const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `GRUP13_SCADA_Audit_Report_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        window.onload = function() {
+            updateClock();
+            setInterval(updateClock, 1000);
+            initCharts();
+            renderEventTable();
+            updateDashboardUI();
+            setInterval(telemetryLoop, 2000);
+        };
+    </script>
+</body>
+</html>
