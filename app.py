@@ -1,8 +1,11 @@
 import math
 import os
+import time
+from dataclasses import asdict
 
 from flask import Flask, jsonify, request, send_from_directory
 
+import leak_detector
 from database import BASE_DIR, get_connection, init_db
 
 app = Flask(__name__)
@@ -63,6 +66,79 @@ def update_device_state(conn, device_id, **fields):
     )
 
 
+def save_alert(conn, device_id, alert_type, severity, message,
+               pressure, flow_rate):
+    """Store an alert and apply it to the valve. Returns the alert id."""
+    cursor = conn.execute(
+        """
+        INSERT INTO alerts
+        (device_id, alert_type, severity, message, pressure_bar, flow_rate_lpm)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (device_id, alert_type, severity, message, pressure, flow_rate),
+    )
+
+    state = get_device_state(conn, device_id)
+    text = message or f"{alert_type} ({severity})"
+
+    if severity == "critical":
+        update_device_state(
+            conn, device_id,
+            valve_status="CLOSED", active_alert="CRITICAL", message=text,
+        )
+    elif severity == "warning" and state["active_alert"] != "CRITICAL":
+        update_device_state(
+            conn, device_id, active_alert="WARNING", message=text,
+        )
+
+    return cursor.lastrowid
+
+
+def clear_detector(conn, device_id):
+    conn.execute("DELETE FROM detector_state WHERE device_id = ?", (device_id,))
+
+
+def run_leak_detection(conn, device_id, flow_rate, pressure):
+    state = get_device_state(conn, device_id)
+
+    row = conn.execute(
+        "SELECT * FROM detector_state WHERE device_id = ?", (device_id,)
+    ).fetchone()
+    previous = leak_detector.DetectorState()
+    if row is not None:
+        values = dict(row)
+        del values["device_id"]
+        for flag in ("micro_reported", "fault_reported"):
+            values[flag] = bool(values[flag])
+        previous = leak_detector.DetectorState(**values)
+
+    if state["valve_status"] == "CLOSED":
+        current, event = leak_detector.evaluate_closed(
+            previous, flow_rate, time.time()
+        )
+    else:
+        current, event = leak_detector.evaluate(
+            previous, flow_rate, pressure, time.time()
+        )
+
+    fields = {"device_id": device_id, **asdict(current)}
+    conn.execute(
+        f"INSERT OR REPLACE INTO detector_state ({', '.join(fields)}) "
+        f"VALUES ({', '.join('?' * len(fields))})",
+        tuple(fields.values()),
+    )
+
+    if event == leak_detector.BURST:
+        save_alert(conn, device_id, "CRITICAL", "critical",
+                   "Pipe Burst!", pressure, flow_rate)
+    elif event == leak_detector.VALVE_FAULT:
+        save_alert(conn, device_id, "CRITICAL", "critical",
+                   "Valve closed but water still flowing!", pressure, flow_rate)
+    elif event == leak_detector.MICRO_LEAK:
+        save_alert(conn, device_id, "WARNING", "warning",
+                   "Micro-leak (>30 min)", pressure, flow_rate)
+
+
 DASHBOARD_DIRS = [
     os.path.join(os.path.dirname(BASE_DIR), "dashboard"),
     BASE_DIR,
@@ -118,6 +194,7 @@ def add_telemetry():
             (device_id, flow_rate, pressure),
         )
         reading_id = cursor.lastrowid
+        run_leak_detection(conn, device_id, flow_rate, pressure)
         state = get_device_state(conn, device_id)
 
     return jsonify({
@@ -199,28 +276,8 @@ def add_alert():
     alert_type = alert_type.strip()
 
     with get_connection() as conn:
-        cursor = conn.execute(
-            """
-            INSERT INTO alerts
-            (device_id, alert_type, severity, message, pressure_bar, flow_rate_lpm)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (device_id, alert_type, severity, message, pressure, flow_rate),
-        )
-        alert_id = cursor.lastrowid
-
-        state = get_device_state(conn, device_id)
-        text = message or f"{alert_type} ({severity})"
-
-        if severity == "critical":
-            update_device_state(
-                conn, device_id,
-                valve_status="CLOSED", active_alert="CRITICAL", message=text,
-            )
-        elif severity == "warning" and state["active_alert"] != "CRITICAL":
-            update_device_state(
-                conn, device_id, active_alert="WARNING", message=text,
-            )
+        alert_id = save_alert(conn, device_id, alert_type, severity,
+                              message, pressure, flow_rate)
 
         state = get_device_state(conn, device_id)
 
@@ -314,6 +371,7 @@ def manual_reset():
             valve_status="OPEN", active_alert="NONE",
             message="Manual Reset Executed",
         )
+        clear_detector(conn, device_id)
         conn.execute(
             "INSERT INTO events (device_id, event_type, message) VALUES (?, ?, ?)",
             (device_id, "RESET", "System manually reset by operator"),
