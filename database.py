@@ -66,6 +66,21 @@ def init_db():
             )
         """)
 
+        # Leak detector counters, so a restart does not lose them
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS detector_state (
+                device_id TEXT PRIMARY KEY,
+                last_seen REAL,
+                burst_count INTEGER NOT NULL DEFAULT 0,
+                flow_since REAL,
+                outside_count INTEGER NOT NULL DEFAULT 0,
+                micro_reported INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        _add_column_if_missing(conn, "detector_state", "closed_flow_since", "REAL")
+        _add_column_if_missing(conn, "detector_state", "fault_reported",
+                               "INTEGER NOT NULL DEFAULT 0")
+
 
 if __name__ == "__main__":
     init_db()
