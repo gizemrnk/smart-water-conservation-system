@@ -42,11 +42,6 @@ def init_db():
             )
         """)
 
-        # Two flow sensors: flow1 = user faucet, flow2 = main line.
-        # Optional, so readings from the older ESP32 format still work.
-        _add_column_if_missing(conn, "telemetry", "flow1_lpm", "REAL")
-        _add_column_if_missing(conn, "telemetry", "flow2_lpm", "REAL")
-
         _add_column_if_missing(conn, "alerts", "message", "TEXT")
         _add_column_if_missing(conn, "alerts", "pressure_bar", "REAL")
         _add_column_if_missing(conn, "alerts", "flow_rate_lpm", "REAL")
@@ -68,23 +63,6 @@ def init_db():
                 event_type TEXT NOT NULL,
                 message TEXT,
                 timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-
-        # Leak detector counters, so a restart does not lose them. They only
-        # cover the last seconds, so the table of the old rules is just replaced
-        columns = [row["name"] for row in
-                   conn.execute("PRAGMA table_info(detector_state)")]
-        if "burst_count" in columns:
-            conn.execute("DROP TABLE detector_state")
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS detector_state (
-                device_id TEXT PRIMARY KEY,
-                last_seen REAL,
-                flow_since REAL,
-                leak_count INTEGER NOT NULL DEFAULT 0,
-                stopped_flow_since REAL,
-                fault_reported INTEGER NOT NULL DEFAULT 0
             )
         """)
 

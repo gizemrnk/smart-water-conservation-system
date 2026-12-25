@@ -1,12 +1,8 @@
-import inspect
 import math
 import os
-import time
-from dataclasses import asdict
 
 from flask import Flask, jsonify, request, send_from_directory
 
-import leak_detector
 from database import BASE_DIR, get_connection, init_db
 
 app = Flask(__name__)
@@ -67,97 +63,10 @@ def update_device_state(conn, device_id, **fields):
     )
 
 
-def save_alert(conn, device_id, alert_type, severity, message,
-               pressure, flow_rate):
-    """Store an alert and apply it to the valve. Returns the alert id."""
-    cursor = conn.execute(
-        """
-        INSERT INTO alerts
-        (device_id, alert_type, severity, message, pressure_bar, flow_rate_lpm)
-        VALUES (?, ?, ?, ?, ?, ?)
-        """,
-        (device_id, alert_type, severity, message, pressure, flow_rate),
-    )
-
-    state = get_device_state(conn, device_id)
-    text = message or f"{alert_type} ({severity})"
-
-    if severity == "critical":
-        update_device_state(
-            conn, device_id,
-            valve_status="CLOSED", active_alert="CRITICAL", message=text,
-        )
-    elif severity == "warning" and state["active_alert"] != "CRITICAL":
-        update_device_state(
-            conn, device_id, active_alert="WARNING", message=text,
-        )
-
-    return cursor.lastrowid
-
-
-def clear_detector(conn, device_id):
-    conn.execute("DELETE FROM detector_state WHERE device_id = ?", (device_id,))
-
-
-def call_detector(rule, *args, **sensor_values):
-    """Call one of Onur's rules, passing flow1_lpm / flow2_lpm only if the
-    rule accepts them. So the backend keeps working while the rule changes."""
-    accepted = inspect.signature(rule).parameters
-    extra = {k: v for k, v in sensor_values.items() if k in accepted}
-    return rule(*args, **extra)
-
-
-def run_leak_detection(conn, device_id, flow_rate, pressure,
-                       flow1=None, flow2=None):
-    state = get_device_state(conn, device_id)
-
-    row = conn.execute(
-        "SELECT * FROM detector_state WHERE device_id = ?", (device_id,)
-    ).fetchone()
-    previous = leak_detector.DetectorState()
-    if row is not None:
-        values = dict(row)
-        del values["device_id"]
-        values["fault_reported"] = bool(values["fault_reported"])
-        previous = leak_detector.DetectorState(**values)
-
-    if state["valve_status"] == "CLOSED":
-        current, event = call_detector(
-            leak_detector.evaluate_closed, previous, flow_rate, time.time(),
-            flow1_lpm=flow1, flow2_lpm=flow2,
-        )
-    else:
-        current, event = call_detector(
-            leak_detector.evaluate, previous, flow_rate, pressure, time.time(),
-            flow1_lpm=flow1, flow2_lpm=flow2,
-        )
-
-    fields = {"device_id": device_id, **asdict(current)}
-    conn.execute(
-        f"INSERT OR REPLACE INTO detector_state ({', '.join(fields)}) "
-        f"VALUES ({', '.join('?' * len(fields))})",
-        tuple(fields.values()),
-    )
-
-    if event == leak_detector.LEAK:
-        save_alert(conn, device_id, "CRITICAL", "critical",
-                   "Leak detected! Pump stopped", pressure, flow_rate)
-    elif event == leak_detector.PUMP_FAULT:
-        save_alert(conn, device_id, "CRITICAL", "critical",
-                   "Pump stopped but water still flowing!", pressure, flow_rate)
-
-
-DASHBOARD_DIRS = [
-    os.path.join(os.path.dirname(BASE_DIR), "dashboard"),
-    BASE_DIR,
-]
-
-
 @app.route("/", methods=["GET"])
 def dashboard():
-    for folder in DASHBOARD_DIRS:
-        if os.path.exists(os.path.join(folder, "index.html")):
-            return send_from_directory(folder, "index.html")
+    if os.path.exists(os.path.join(BASE_DIR, "index.html")):
+        return send_from_directory(BASE_DIR, "index.html")
     return health()
 
 
@@ -191,26 +100,17 @@ def add_telemetry():
     if not (is_valid_number(flow_rate) and is_valid_number(pressure)):
         return jsonify({"error": "Invalid sensor values"}), 400
 
-    # Optional: flow1 = user faucet, flow2 = main line
-    flow1 = data.get("flow1_lpm")
-    flow2 = data.get("flow2_lpm")
-    for value in (flow1, flow2):
-        if value is not None and not is_valid_number(value):
-            return jsonify({"error": "Invalid sensor values"}), 400
-
     device_id = device_id.strip()
 
     with get_connection() as conn:
         cursor = conn.execute(
             """
-            INSERT INTO telemetry
-            (device_id, flow_rate_lpm, pressure_bar, flow1_lpm, flow2_lpm)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO telemetry (device_id, flow_rate_lpm, pressure_bar)
+            VALUES (?, ?, ?)
             """,
-            (device_id, flow_rate, pressure, flow1, flow2),
+            (device_id, flow_rate, pressure),
         )
         reading_id = cursor.lastrowid
-        run_leak_detection(conn, device_id, flow_rate, pressure, flow1, flow2)
         state = get_device_state(conn, device_id)
 
     return jsonify({
@@ -292,8 +192,28 @@ def add_alert():
     alert_type = alert_type.strip()
 
     with get_connection() as conn:
-        alert_id = save_alert(conn, device_id, alert_type, severity,
-                              message, pressure, flow_rate)
+        cursor = conn.execute(
+            """
+            INSERT INTO alerts
+            (device_id, alert_type, severity, message, pressure_bar, flow_rate_lpm)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (device_id, alert_type, severity, message, pressure, flow_rate),
+        )
+        alert_id = cursor.lastrowid
+
+        state = get_device_state(conn, device_id)
+        text = message or f"{alert_type} ({severity})"
+
+        if severity == "critical":
+            update_device_state(
+                conn, device_id,
+                valve_status="CLOSED", active_alert="CRITICAL", message=text,
+            )
+        elif severity == "warning" and state["active_alert"] != "CRITICAL":
+            update_device_state(
+                conn, device_id, active_alert="WARNING", message=text,
+            )
 
         state = get_device_state(conn, device_id)
 
@@ -347,17 +267,15 @@ def get_status():
             (device_id, device_id),
         ).fetchall()
 
+    valve_closed = state["valve_status"] == "CLOSED"
+
     return jsonify({
         "state": {
             "device_id": device_id,
             "pressure_bar": latest["pressure_bar"] if latest else 0.0,
-            "flow_rate_lpm": latest["flow_rate_lpm"] if latest else 0.0,
-            "flow1_lpm": latest["flow1_lpm"] if latest else None,
-            "flow2_lpm": latest["flow2_lpm"] if latest else None,
+            "flow_rate_lpm": 0.0 if valve_closed or not latest
+                             else latest["flow_rate_lpm"],
             "valve_status": state["valve_status"],
-            # Same command as valve_status, in the words the dashboard shows
-            "pump_status": "STOPPED" if state["valve_status"] == "CLOSED"
-                           else "RUNNING",
             "alert_type": state["active_alert"],
             "message": state["message"],
             "timestamp": latest["timestamp"] if latest else None,
@@ -392,7 +310,6 @@ def manual_reset():
             valve_status="OPEN", active_alert="NONE",
             message="Manual Reset Executed",
         )
-        clear_detector(conn, device_id)
         conn.execute(
             "INSERT INTO events (device_id, event_type, message) VALUES (?, ?, ?)",
             (device_id, "RESET", "System manually reset by operator"),

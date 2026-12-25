@@ -166,10 +166,10 @@
                     Normal Operation
                 </button>
                 <button onclick="setMode('WARNING')" id="btn-warning" class="px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-300 border border-amber-400/40 hover:bg-amber-500/25 transition cursor-pointer">
-                    Micro-Leak (&gt;30m)
+                    User Faucet Open
                 </button>
                 <button onclick="setMode('BURST')" id="btn-burst" class="px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-300 border border-rose-400/40 hover:bg-rose-500/25 transition cursor-pointer">
-                    Pipe Burst (3s)
+                    Leak Scenario
                 </button>
                 <button onclick="manualReset()" class="px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-200 border border-cyan-400/50 hover:bg-cyan-500/30 transition cursor-pointer">
                     Manual Reset
@@ -195,37 +195,53 @@
                     <h2 class="font-orbitron text-[11px] font-bold tracking-wider text-cyan-300">▸ LIVE SENSOR TELEMETRY</h2>
                     <span class="font-mono-tech text-[10px] text-slate-400">FILTERED</span>
                 </div>
-                <div class="grid grid-cols-2 gap-2.5">
+                <div class="grid grid-cols-3 gap-1.5">
                     <!-- Line Pressure Gauge -->
-                    <div class="bg-[#040d1a]/70 border border-cyan-500/15 rounded p-2 flex flex-col items-center text-center">
-                        <div class="relative w-24 h-24 flex items-center justify-center">
-                            <svg class="gauge-svg w-24 h-24" viewBox="0 0 100 100">
+                    <div class="bg-[#040d1a]/70 border border-cyan-500/15 rounded p-1.5 flex flex-col items-center text-center">
+                        <div class="relative w-20 h-20 flex items-center justify-center">
+                            <svg class="gauge-svg w-20 h-20" viewBox="0 0 100 100">
                                 <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
                                 <circle class="gauge-progress" id="gauge-pressure-ring" cx="50" cy="50" r="40"></circle>
                             </svg>
                             <div class="absolute inset-0 flex flex-col items-center justify-center">
-                                <span id="val-pressure" class="font-orbitron text-base font-bold text-white">3.40</span>
-                                <span class="font-mono-tech text-[10px] text-cyan-300">Bar</span>
+                                <span id="val-pressure" class="font-orbitron text-xs font-bold text-white">3.40</span>
+                                <span class="font-mono-tech text-[8px] text-cyan-300">Bar</span>
                             </div>
                         </div>
-                        <span class="text-xs font-bold text-slate-200 mt-1">Line Pressure</span>
-                        <span class="font-mono-tech text-[9px] text-slate-400">pressure_bar | P_MIN: 1.2</span>
+                        <span class="text-[10px] font-bold text-slate-200 mt-1">Pressure</span>
+                        <span class="font-mono-tech text-[8px] text-slate-400">pressure_bar</span>
                     </div>
 
-                    <!-- Flow Rate Gauge -->
-                    <div class="bg-[#040d1a]/70 border border-cyan-500/15 rounded p-2 flex flex-col items-center text-center">
-                        <div class="relative w-24 h-24 flex items-center justify-center">
-                            <svg class="gauge-svg w-24 h-24" viewBox="0 0 100 100">
+                    <!-- Flow 1 Gauge (User Faucet) -->
+                    <div class="bg-[#040d1a]/70 border border-cyan-500/15 rounded p-1.5 flex flex-col items-center text-center">
+                        <div class="relative w-20 h-20 flex items-center justify-center">
+                            <svg class="gauge-svg w-20 h-20" viewBox="0 0 100 100">
                                 <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
-                                <circle class="gauge-progress" id="gauge-flow-ring" cx="50" cy="50" r="40"></circle>
+                                <circle class="gauge-progress" id="gauge-flow1-ring" cx="50" cy="50" r="40"></circle>
                             </svg>
                             <div class="absolute inset-0 flex flex-col items-center justify-center">
-                                <span id="val-flow" class="font-orbitron text-base font-bold text-white">4.8</span>
-                                <span class="font-mono-tech text-[10px] text-cyan-300">L/min</span>
+                                <span id="val-flow1" class="font-orbitron text-xs font-bold text-white">0.0</span>
+                                <span class="font-mono-tech text-[8px] text-cyan-300">L/min</span>
                             </div>
                         </div>
-                        <span class="text-xs font-bold text-slate-200 mt-1">Flow Rate</span>
-                        <span class="font-mono-tech text-[9px] text-slate-400">flow_rate_lpm | Q_MAX: 15.0</span>
+                        <span class="text-[10px] font-bold text-slate-200 mt-1">Flow 1</span>
+                        <span class="font-mono-tech text-[8px] text-slate-400">User Faucet</span>
+                    </div>
+
+                    <!-- Flow 2 Gauge (Main Line) -->
+                    <div class="bg-[#040d1a]/70 border border-cyan-500/15 rounded p-1.5 flex flex-col items-center text-center">
+                        <div class="relative w-20 h-20 flex items-center justify-center">
+                            <svg class="gauge-svg w-20 h-20" viewBox="0 0 100 100">
+                                <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+                                <circle class="gauge-progress" id="gauge-flow2-ring" cx="50" cy="50" r="40"></circle>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                <span id="val-flow2" class="font-orbitron text-xs font-bold text-white">4.8</span>
+                                <span class="font-mono-tech text-[8px] text-cyan-300">L/min</span>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-bold text-slate-200 mt-1">Flow 2</span>
+                        <span class="font-mono-tech text-[8px] text-slate-400">Main Line</span>
                     </div>
                 </div>
             </section>
@@ -302,7 +318,7 @@
             <!-- Interactive Pipe Network & Valve Topology Schematic -->
             <section class="hud-panel rounded p-3 flex-1 flex flex-col justify-between bg-[radial-gradient(circle_at_center,rgba(0,119,255,0.16)_0%,rgba(4,13,26,0.92)_85%)]">
                 <div class="flex items-center justify-between border-b border-cyan-500/20 pb-1.5">
-                    <h2 class="font-orbitron text-[11px] font-bold tracking-wider text-cyan-300">▸ INTERACTIVE PIPE NETWORK &amp; VALVE TOPOLOGY</h2>
+                    <h2 class="font-orbitron text-[11px] font-bold tracking-wider text-cyan-300">▸ INTERACTIVE PIPE LOOP &amp; PUMP TOPOLOGY</h2>
                     <span id="topology-status-badge" class="font-mono-tech text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-300">
                         MODE: NORMAL OPERATION
                     </span>
@@ -318,25 +334,26 @@
                     </div>
 
                     <!-- Floating HUD Callout 1: Sensors -->
-                    <div class="hidden sm:block absolute top-[18%] left-[17%] bg-[#041226]/90 border border-cyan-400/70 border-l-4 px-2.5 py-1.5 rounded text-[10px] font-mono-tech shadow-[0_0_15px_rgba(0,229,255,0.2)] z-10">
-                        <div class="text-cyan-300 font-bold">YF-S201 &amp; ANALOG P-SENSOR</div>
+                    <div class="hidden sm:block absolute top-[15%] left-[14%] bg-[#041226]/90 border border-cyan-400/70 border-l-4 px-2.5 py-1.5 rounded text-[10px] font-mono-tech shadow-[0_0_15px_rgba(0,229,255,0.2)] z-10">
+                        <div class="text-cyan-300 font-bold">MAIN LINE SENSORS</div>
                         <div>Pressure: <span id="callout-p" class="text-white font-semibold">3.40 Bar</span></div>
-                        <div>Flow Rate: <span id="callout-f" class="text-white font-semibold">4.8 L/min</span></div>
+                        <div>Flow 2 (Main): <span id="callout-f2" class="text-white font-semibold">4.8 L/min</span></div>
+                        <div>Flow 1 (User): <span id="callout-f1" class="text-emerald-300 font-semibold">0.0 L/min</span></div>
                     </div>
 
-                    <!-- Floating HUD Callout 2: Automatic Valve -->
-                    <div class="hidden sm:block absolute top-[18%] right-[14%] bg-[#041226]/90 border border-cyan-400/70 border-l-4 px-2.5 py-1.5 rounded text-[10px] font-mono-tech shadow-[0_0_15px_rgba(0,229,255,0.2)] z-10">
-                        <div class="text-cyan-300 font-bold">AUTOMATIC MAIN VALVE</div>
-                        <div>Valve State: <strong id="callout-valve" class="text-emerald-400">OPEN</strong></div>
-                        <div>Actuator: <span id="callout-actuator" class="text-slate-300">MECHATRONIC READY</span></div>
+                    <!-- Floating HUD Callout 2: Circulation Pump -->
+                    <div class="hidden sm:block absolute top-[15%] right-[13%] bg-[#041226]/90 border border-cyan-400/70 border-l-4 px-2.5 py-1.5 rounded text-[10px] font-mono-tech shadow-[0_0_15px_rgba(0,229,255,0.2)] z-10">
+                        <div class="text-cyan-300 font-bold">CIRCULATION PUMP (RELAY)</div>
+                        <div>Pump State: <strong id="callout-pump" class="text-emerald-400">RUNNING</strong></div>
+                        <div>API Field: <span id="callout-actuator" class="text-slate-300">valve_status: OPEN</span></div>
                     </div>
 
-                    <!-- Floating HUD Callout 3: Distribution Zones -->
-                    <div class="hidden sm:block absolute bottom-[6%] left-1/2 -translate-x-1/2 bg-[#041226]/90 border border-cyan-400/50 px-3 py-1 rounded text-[10px] font-mono-tech z-10">
-                        ZONES (A / B / C): <span id="callout-zones" class="text-emerald-400 font-semibold">ACTIVE FLOW</span> &nbsp;|&nbsp; MICRO-LEAK THRESHOLD: &gt; 0.5 L/min
+                    <!-- Floating HUD Callout 3: Faucets Status -->
+                    <div class="hidden sm:block absolute bottom-[4%] left-1/2 -translate-x-1/2 bg-[#041226]/90 border border-cyan-400/50 px-3 py-1 rounded text-[10px] font-mono-tech z-10">
+                        LOOP STATUS: <span id="callout-zones" class="text-emerald-400 font-semibold">NORMAL CIRCULATION</span> &nbsp;|&nbsp; RETURN TO BUCKET ACTIVE
                     </div>
 
-                    <!-- SVG Pipe Network Diagram -->
+                    <!-- SVG Pipe Network Diagram (Bucket + Pump + 2 Flow Sensors + 2 Faucets) -->
                     <svg class="w-full h-full max-h-[310px]" viewBox="0 0 660 280" preserveAspectRatio="xMidYMid meet">
                         <defs>
                             <filter id="cyberGlow" x="-20%" y="-20%" width="140%" height="140%">
@@ -349,76 +366,85 @@
                         </defs>
 
                         <!-- Isometric Floor Grid -->
-                        <polygon points="70,242 585,242 630,195 115,195" fill="rgba(0, 119, 255, 0.06)" stroke="rgba(0, 229, 255, 0.2)" stroke-width="1"/>
+                        <polygon points="60,245 600,245 640,198 100,198" fill="rgba(0, 119, 255, 0.06)" stroke="rgba(0, 229, 255, 0.2)" stroke-width="1"/>
 
-                        <!-- Main Water Tank -->
-                        <g transform="translate(28, 92)">
-                            <rect x="0" y="16" width="68" height="98" rx="6" fill="rgba(0, 119, 255, 0.2)" stroke="#00e5ff" stroke-width="2"/>
-                            <rect x="4" y="38" width="60" height="72" rx="4" fill="rgba(0, 229, 255, 0.35)"/>
-                            <text x="34" y="10" fill="#00e5ff" font-family="Orbitron" font-size="9" font-weight="bold" text-anchor="middle">MAIN TANK</text>
-                            <text x="34" y="78" fill="#ffffff" font-family="JetBrains Mono" font-size="11" font-weight="bold" text-anchor="middle">92%</text>
+                        <!-- Water Bucket (Reservoir) -->
+                        <g transform="translate(26, 98)">
+                            <rect x="0" y="16" width="68" height="92" rx="6" fill="rgba(0, 119, 255, 0.2)" stroke="#00e5ff" stroke-width="2"/>
+                            <rect x="4" y="38" width="60" height="66" rx="4" fill="rgba(0, 229, 255, 0.35)"/>
+                            <text x="34" y="10" fill="#00e5ff" font-family="Orbitron" font-size="9" font-weight="bold" text-anchor="middle">BUCKET</text>
+                            <text x="34" y="76" fill="#ffffff" font-family="JetBrains Mono" font-size="9" font-weight="bold" text-anchor="middle">LOOP</text>
                         </g>
 
-                        <!-- Upstream Pipe (Tank -> Sensor -> Valve) -->
-                        <path class="pipe-base" d="M 96 155 L 365 155" />
-                        <path id="pipe-upstream" class="pipe-flow" d="M 96 155 L 365 155" />
+                        <!-- Circulation Pipe: Bucket -> Pump -> Flow2 & Pressure -> Faucets -->
+                        <path class="pipe-base" d="M 94 155 L 420 155" />
+                        <path id="pipe-upstream" class="pipe-flow" d="M 94 155 L 420 155" />
 
-                        <!-- Downstream Distribution Manifold (Valve -> Zone A, Zone B, Zone C) -->
-                        <path class="pipe-base" d="M 365 155 L 445 155 L 445 80 L 550 80" />
-                        <path class="pipe-base" d="M 445 155 L 550 155" />
-                        <path class="pipe-base" d="M 445 155 L 445 225 L 550 225" />
+                        <!-- Branch to User Faucet (Flow 1) -->
+                        <path class="pipe-base" d="M 420 155 L 455 155 L 455 92 L 540 92" />
+                        <path id="pipe-user-faucet" class="pipe-flow" d="M 420 155 L 455 155 L 455 92 L 540 92" />
 
-                        <path id="pipe-zone-a" class="pipe-flow" d="M 365 155 L 445 155 L 445 80 L 550 80" />
-                        <path id="pipe-zone-b" class="pipe-flow" d="M 445 155 L 550 155" />
-                        <path id="pipe-zone-c" class="pipe-flow" d="M 445 155 L 445 225 L 550 225" />
+                        <!-- Branch to Leak Faucet (No Sensor) -->
+                        <path class="pipe-base" d="M 455 155 L 455 182 L 540 182" />
+                        <path id="pipe-leak-faucet" class="pipe-flow" d="M 455 155 L 455 182 L 540 182" />
 
-                        <!-- Sensor Node (YF-S201 Flow + Analog Pressure) -->
-                        <g transform="translate(205, 155)" filter="url(#cyberGlow)">
-                            <circle cx="0" cy="0" r="20" fill="#041226" stroke="#00e5ff" stroke-width="2.5"/>
-                            <text x="0" y="-2" fill="#00e5ff" font-family="Orbitron" font-size="8" font-weight="bold" text-anchor="middle">YF-S201</text>
-                            <text x="0" y="9" fill="#ffffff" font-family="JetBrains Mono" font-size="8" text-anchor="middle">P / Q</text>
+                        <!-- Return Pipe back to Bucket -->
+                        <path class="pipe-base" d="M 420 155 L 420 226 L 60 226 L 60 206" />
+                        <path id="pipe-return" class="pipe-flow" d="M 420 155 L 420 226 L 60 226 L 60 206" />
+
+                        <!-- Pump Node (Controlled by Relay) -->
+                        <g transform="translate(185, 155)" filter="url(#cyberGlow)">
+                            <circle id="pump-ring" cx="0" cy="0" r="24" fill="#041226" stroke="#00ff9d" stroke-width="3"/>
+                            <polygon id="pump-icon" points="-8,-10 12,0 -8,10" fill="#00ff9d"/>
+                            <text x="0" y="37" fill="#ffffff" font-family="Orbitron" font-size="9" font-weight="bold" text-anchor="middle">PUMP (RELAY)</text>
                         </g>
 
-                        <!-- Automatic Main Valve Node -->
-                        <g transform="translate(340, 155)" filter="url(#cyberGlow)">
-                            <polygon id="valve-bowtie" points="-20,-15 20,15 20,-15 -20,15" fill="#041226" stroke="#00ff9d" stroke-width="2.5"/>
-                            <circle id="valve-center" cx="0" cy="0" r="7" fill="#00ff9d"/>
-                            <text x="0" y="29" fill="#ffffff" font-family="Orbitron" font-size="9" font-weight="bold" text-anchor="middle">MAIN VALVE</text>
+                        <!-- Flow Sensor 2 (Main Line) -->
+                        <g transform="translate(295, 155)" filter="url(#cyberGlow)">
+                            <circle cx="0" cy="0" r="19" fill="#041226" stroke="#00e5ff" stroke-width="2.5"/>
+                            <text x="0" y="-2" fill="#00e5ff" font-family="Orbitron" font-size="7.5" font-weight="bold" text-anchor="middle">FLOW 2</text>
+                            <text x="0" y="9" fill="#ffffff" font-family="JetBrains Mono" font-size="7" text-anchor="middle">MAIN</text>
                         </g>
 
-                        <!-- Distribution Zones A, B, C -->
-                        <g transform="translate(550, 65)">
-                            <rect x="0" y="0" width="76" height="30" rx="4" fill="#071830" stroke="#00e5ff" stroke-width="1.5"/>
-                            <text x="38" y="19" fill="#e2f1ff" font-family="Orbitron" font-size="10" font-weight="bold" text-anchor="middle">ZONE A</text>
+                        <!-- Pressure Sensor (Bottom Line) -->
+                        <g transform="translate(370, 155)" filter="url(#cyberGlow)">
+                            <circle cx="0" cy="0" r="17" fill="#041226" stroke="#00e5ff" stroke-width="2"/>
+                            <text x="0" y="3" fill="#00e5ff" font-family="Orbitron" font-size="8" font-weight="bold" text-anchor="middle">P-BAR</text>
                         </g>
-                        <g transform="translate(550, 140)">
-                            <rect x="0" y="0" width="76" height="30" rx="4" fill="#071830" stroke="#00e5ff" stroke-width="1.5"/>
-                            <text x="38" y="19" fill="#e2f1ff" font-family="Orbitron" font-size="10" font-weight="bold" text-anchor="middle">ZONE B</text>
+
+                        <!-- User Faucet (with Flow Sensor 1) -->
+                        <g transform="translate(540, 74)">
+                            <rect x="0" y="0" width="98" height="36" rx="5" fill="#071830" stroke="#00ff9d" stroke-width="1.5"/>
+                            <text x="49" y="15" fill="#e2f1ff" font-family="Orbitron" font-size="8.5" font-weight="bold" text-anchor="middle">USER FAUCET</text>
+                            <text x="49" y="28" fill="#00ff9d" font-family="JetBrains Mono" font-size="7.5" text-anchor="middle">Flow 1 Sensor</text>
                         </g>
-                        <g transform="translate(550, 210)">
-                            <rect x="0" y="0" width="76" height="30" rx="4" fill="#071830" stroke="#00e5ff" stroke-width="1.5"/>
-                            <text x="38" y="19" fill="#e2f1ff" font-family="Orbitron" font-size="10" font-weight="bold" text-anchor="middle">ZONE C</text>
+
+                        <!-- Leak Faucet (Simulated Leak, No Sensor) -->
+                        <g transform="translate(540, 164)">
+                            <rect id="leak-faucet-box" x="0" y="0" width="98" height="36" rx="5" fill="#071830" stroke="#ffb300" stroke-width="1.5"/>
+                            <text x="49" y="15" fill="#e2f1ff" font-family="Orbitron" font-size="8.5" font-weight="bold" text-anchor="middle">LEAK FAUCET</text>
+                            <text x="49" y="28" fill="#ffb300" font-family="JetBrains Mono" font-size="7.5" text-anchor="middle">No Sensor</text>
                         </g>
                     </svg>
                 </div>
 
                 <!-- Bottom Algorithm Rule Bar -->
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1.5 border-t border-cyan-500/20 font-mono-tech text-[10px]">
-                    <div class="bg-[#040d1a]/80 border border-cyan-500/20 px-2 py-1 rounded text-center">
-                        <span class="text-slate-400 block">BURST RULE</span>
-                        <span class="text-rose-300 font-semibold">P&lt;1.2 &amp; Q&gt;15 (3s)</span>
+                    <div class="bg-[#040d1a]/80 border border-emerald-500/30 px-2 py-1 rounded text-center">
+                        <span class="text-slate-400 block">NORMAL</span>
+                        <span class="text-emerald-300 font-semibold">F2&gt;0, F1=0, P OK</span>
+                    </div>
+                    <div class="bg-[#040d1a]/80 border border-cyan-500/30 px-2 py-1 rounded text-center">
+                        <span class="text-slate-400 block">USER FAUCET</span>
+                        <span class="text-cyan-300 font-semibold">F1&gt;0 (No Leak)</span>
+                    </div>
+                    <div class="bg-[#040d1a]/80 border border-rose-500/30 px-2 py-1 rounded text-center">
+                        <span class="text-slate-400 block">LEAK RULE</span>
+                        <span class="text-rose-300 font-semibold">P DROP &amp; F1=0</span>
                     </div>
                     <div class="bg-[#040d1a]/80 border border-cyan-500/20 px-2 py-1 rounded text-center">
-                        <span class="text-slate-400 block">MICRO-LEAK RULE</span>
-                        <span class="text-amber-300 font-semibold">0.5&lt;Q&lt;15 (1800s)</span>
-                    </div>
-                    <div class="bg-[#040d1a]/80 border border-cyan-500/20 px-2 py-1 rounded text-center">
-                        <span class="text-slate-400 block">AUTO-RESET</span>
-                        <span class="text-emerald-300 font-semibold">Q &lt; 0.5 L/min</span>
-                    </div>
-                    <div class="bg-[#040d1a]/80 border border-cyan-500/20 px-2 py-1 rounded text-center">
-                        <span class="text-slate-400 block">LOOP CYCLE</span>
-                        <span class="text-cyan-300 font-semibold">SLEEP 1s / TX 2s</span>
+                        <span class="text-slate-400 block">ACTION</span>
+                        <span class="text-amber-300 font-semibold">STOP PUMP (RELAY)</span>
                     </div>
                 </div>
             </section>
@@ -470,7 +496,7 @@
                                 <th class="py-1 px-1">TIME</th>
                                 <th class="py-1 px-1">TYPE</th>
                                 <th class="py-1 px-1">P/Q</th>
-                                <th class="py-1 px-1">VALVE</th>
+                                <th class="py-1 px-1">PUMP</th>
                             </tr>
                         </thead>
                         <tbody id="event-log-tbody" class="divide-y divide-cyan-500/10">
@@ -522,8 +548,11 @@
         let systemState = {
             mode: 'NORMAL',          // 'NORMAL', 'WARNING', 'BURST'
             pressure_bar: 3.40,
+            flow1_lpm: 0.0,
+            flow2_lpm: 4.8,
             flow_rate_lpm: 4.8,
-            valve_state: 'OPEN',     // 'OPEN' or 'CLOSED'
+            valve_state: 'OPEN',     // 'OPEN' or 'CLOSED' (ESP32 compatibility)
+            pump_status: 'RUNNING',  // 'RUNNING' or 'STOPPED'
             is_locked: false,
             burst_counter: 0,
             continuous_flow_timer: 0,
@@ -678,19 +707,22 @@
             } else if (newMode === 'WARNING') {
                 systemState.is_locked = false;
                 systemState.valve_state = 'OPEN';
+                systemState.pump_status = 'RUNNING';
                 systemState.burst_counter = 0;
-                systemState.continuous_flow_timer = 1800;
-                systemState.pressure_bar = 3.15;
-                systemState.flow_rate_lpm = 1.0;
+                systemState.continuous_flow_timer = 0;
+                systemState.pressure_bar = 2.65;
+                systemState.flow1_lpm = 3.8;
+                systemState.flow2_lpm = 5.2;
+                systemState.flow_rate_lpm = 5.2;
 
-                showAlertBanner('WARNING', 'WARNING: Continuous Micro-Leak Detected (>30 min) - Valve Remains OPEN');
-                updatePipesAndValve('WARNING');
-                updateScenarioDots('WARNING');
+                showAlertBanner('WARNING', 'USER FAUCET OPEN: Flow 1 active — pressure drop ignored (No Leak)');
+                updatePipesAndValve('USER_OPEN');
+                updateScenarioDots('NORMAL');
 
-                document.getElementById('topology-status-badge').textContent = 'MODE: MICRO-LEAK WARNING';
-                document.getElementById('topology-status-badge').className = 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400 text-amber-300';
+                document.getElementById('topology-status-badge').textContent = 'MODE: USER FAUCET OPEN (OK)';
+                document.getElementById('topology-status-badge').className = 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400 text-cyan-300';
 
-                pushLog('WARNING', systemState.pressure_bar.toFixed(2), systemState.flow_rate_lpm.toFixed(1), 'OPEN', 'text-amber-300');
+                pushLog('USER_USE', systemState.pressure_bar.toFixed(2), systemState.flow2_lpm.toFixed(1), 'RUNNING', 'text-cyan-300');
                 updateDashboardUI();
             } else if (newMode === 'BURST') {
                 systemState.burst_counter = 0;
@@ -704,9 +736,12 @@
             systemState.mode = 'NORMAL';
             systemState.is_locked = false;
             systemState.valve_state = 'OPEN';
+            systemState.pump_status = 'RUNNING';
             systemState.burst_counter = 0;
             systemState.continuous_flow_timer = 0;
             systemState.pressure_bar = 3.40;
+            systemState.flow1_lpm = 0.0;
+            systemState.flow2_lpm = 4.8;
             systemState.flow_rate_lpm = 4.8;
 
             const banner = document.getElementById('alert-banner');
@@ -719,7 +754,7 @@
             document.getElementById('topology-status-badge').textContent = 'MODE: NORMAL OPERATION';
             document.getElementById('topology-status-badge').className = 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-300';
 
-            pushLog('RESET', systemState.pressure_bar.toFixed(2), systemState.flow_rate_lpm.toFixed(1), 'OPEN', 'text-emerald-300');
+            pushLog('RESET', systemState.pressure_bar.toFixed(2), systemState.flow2_lpm.toFixed(1), 'RUNNING', 'text-emerald-300');
             updateDashboardUI();
 
             if (dataSource === 'LIVE') {
@@ -733,15 +768,16 @@
         function triggerCriticalBurst() {
             systemState.is_locked = true;
             systemState.valve_state = 'CLOSED';
+            systemState.pump_status = 'STOPPED';
 
-            showAlertBanner('CRITICAL', 'CRITICAL: Main Pipe Burst! Valve CLOSED Automatically - Awaiting Manual Reset');
+            showAlertBanner('CRITICAL', 'LEAK DETECTED: Pressure drop with Flow 1 = 0! Pump STOPPED Automatically');
             updatePipesAndValve('BURST');
             updateScenarioDots('BURST');
 
-            document.getElementById('topology-status-badge').textContent = 'MODE: CRITICAL LOCKOUT (CLOSED)';
+            document.getElementById('topology-status-badge').textContent = 'MODE: LEAK LOCKOUT (PUMP STOPPED)';
             document.getElementById('topology-status-badge').className = 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-rose-600/30 border border-rose-500 text-rose-200 font-bold';
 
-            pushLog('CRITICAL', systemState.pressure_bar.toFixed(2), systemState.flow_rate_lpm.toFixed(1), 'CLOSED', 'text-rose-400 font-bold');
+            pushLog('CRITICAL', systemState.pressure_bar.toFixed(2), systemState.flow2_lpm.toFixed(1), 'STOPPED', 'text-rose-400 font-bold');
             updateDashboardUI();
         }
 
@@ -759,30 +795,28 @@
             }
         }
 
-        // Update SVG Pipes & Valve Colors
+        // Update SVG Pipes & Pump Colors
         function updatePipesAndValve(visualState) {
-            const pipes = [
-                document.getElementById('pipe-upstream'),
-                document.getElementById('pipe-zone-a'),
-                document.getElementById('pipe-zone-b'),
-                document.getElementById('pipe-zone-c')
-            ];
-            const bowtie = document.getElementById('valve-bowtie');
-            const center = document.getElementById('valve-center');
+            const pipeUp = document.getElementById('pipe-upstream');
+            const pipeUser = document.getElementById('pipe-user-faucet');
+            const pipeLeak = document.getElementById('pipe-leak-faucet');
+            const pipeRet = document.getElementById('pipe-return');
+            const pumpRing = document.getElementById('pump-ring');
+            const pumpIcon = document.getElementById('pump-icon');
 
-            pipes.forEach(p => p.className.baseVal = 'pipe-flow');
+            [pipeUp, pipeUser, pipeLeak, pipeRet].forEach(p => { if (p) p.className.baseVal = 'pipe-flow'; });
 
             if (visualState === 'NORMAL') {
-                bowtie.setAttribute('stroke', '#00ff9d');
-                center.setAttribute('fill', '#00ff9d');
-            } else if (visualState === 'WARNING') {
-                pipes.forEach(p => p.classList.add('warning'));
-                bowtie.setAttribute('stroke', '#ffb300');
-                center.setAttribute('fill', '#ffb300');
+                if (pumpRing) pumpRing.setAttribute('stroke', '#00ff9d');
+                if (pumpIcon) pumpIcon.setAttribute('fill', '#00ff9d');
+            } else if (visualState === 'USER_OPEN' || visualState === 'WARNING') {
+                if (pumpRing) pumpRing.setAttribute('stroke', '#00e5ff');
+                if (pumpIcon) pumpIcon.setAttribute('fill', '#00e5ff');
+                if (pipeUser) pipeUser.style.stroke = '#00ff9d';
             } else if (visualState === 'BURST') {
-                pipes.forEach(p => p.classList.add('stopped'));
-                bowtie.setAttribute('stroke', '#ff2a5f');
-                center.setAttribute('fill', '#ff2a5f');
+                [pipeUp, pipeUser, pipeLeak, pipeRet].forEach(p => { if (p) p.classList.add('stopped'); });
+                if (pumpRing) pumpRing.setAttribute('stroke', '#ff2a5f');
+                if (pumpIcon) pumpIcon.setAttribute('fill', '#ff2a5f');
             }
         }
 
@@ -809,8 +843,13 @@
                     const st = data.state;
 
                     systemState.pressure_bar = Number(st.pressure_bar);
-                    systemState.flow_rate_lpm = Number(st.flow_rate_lpm);
-                    systemState.valve_state = st.valve_status;
+                    systemState.flow1_lpm = st.flow1_lpm !== undefined ? Number(st.flow1_lpm) : 0.0;
+                    systemState.flow2_lpm = st.flow2_lpm !== undefined ? Number(st.flow2_lpm) : Number(st.flow_rate_lpm || 0);
+                    systemState.flow_rate_lpm = systemState.flow2_lpm;
+                    systemState.valve_state = st.valve_status || 'OPEN';
+                    systemState.pump_status = st.pump_status
+                        ? String(st.pump_status).toUpperCase()
+                        : (systemState.valve_state === 'CLOSED' ? 'STOPPED' : 'RUNNING');
                     systemState.total_volume_liters += Math.round(systemState.flow_rate_lpm / 30);
 
                     // Sync Event Log table with real backend data.logs
@@ -855,7 +894,7 @@
                     document.getElementById('api-sync-text').textContent = 'LIVE ESP32 CONNECTED';
                     document.getElementById('api-sync-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#00ff9d]';
 
-                    if (st.alert_type === 'CRITICAL' || st.valve_status === 'CLOSED') {
+                    if (st.alert_type === 'CRITICAL' || systemState.pump_status === 'STOPPED' || st.valve_status === 'CLOSED') {
                         systemState.mode = 'BURST';
                         systemState.is_locked = true;
                         showAlertBanner('CRITICAL', st.message || 'CRITICAL: Main Pipe Burst! Valve CLOSED');
@@ -896,17 +935,22 @@
 
                 if (systemState.mode === 'NORMAL') {
                     systemState.pressure_bar = +(3.40 + (Math.random() * 0.14 - 0.07)).toFixed(2);
-                    systemState.flow_rate_lpm = +(4.8 + (Math.random() * 0.6 - 0.3)).toFixed(1);
+                    systemState.flow1_lpm = 0.0;
+                    systemState.flow2_lpm = +(4.8 + (Math.random() * 0.6 - 0.3)).toFixed(1);
+                    systemState.flow_rate_lpm = systemState.flow2_lpm;
                     systemState.burst_counter = 0;
                     systemState.continuous_flow_timer = 0;
                     systemState.total_volume_liters += 1;
                 } else if (systemState.mode === 'WARNING') {
-                    systemState.pressure_bar = +(3.15 + (Math.random() * 0.08 - 0.04)).toFixed(2);
-                    systemState.flow_rate_lpm = +(1.0 + (Math.random() * 0.16 - 0.08)).toFixed(1);
-                    systemState.continuous_flow_timer += 2;
+                    systemState.pressure_bar = +(2.65 + (Math.random() * 0.10 - 0.05)).toFixed(2);
+                    systemState.flow1_lpm = +(3.8 + (Math.random() * 0.3 - 0.15)).toFixed(1);
+                    systemState.flow2_lpm = +(5.2 + (Math.random() * 0.3 - 0.15)).toFixed(1);
+                    systemState.flow_rate_lpm = systemState.flow2_lpm;
                 } else if (systemState.mode === 'BURST') {
-                    systemState.pressure_bar = +(0.40 + (Math.random() * 0.15)).toFixed(2);
-                    systemState.flow_rate_lpm = +(18.5 + (Math.random() * 2.0)).toFixed(1);
+                    systemState.pressure_bar = +(0.45 + (Math.random() * 0.15)).toFixed(2);
+                    systemState.flow1_lpm = 0.0;
+                    systemState.flow2_lpm = +(16.5 + (Math.random() * 1.5)).toFixed(1);
+                    systemState.flow_rate_lpm = systemState.flow2_lpm;
                     systemState.burst_counter += 1;
 
                     if (systemState.burst_counter >= 3) {
@@ -941,12 +985,25 @@
             pRing.style.stroke = systemState.pressure_bar < P_MIN ? '#ff2a5f' : '#00e5ff';
             document.getElementById('val-pressure').textContent = systemState.pressure_bar.toFixed(2);
 
-            // Flow Gauge (Max 25.0 L/min)
-            const fRatio = Math.min(1, Math.max(0, systemState.flow_rate_lpm / 25.0));
-            const fRing = document.getElementById('gauge-flow-ring');
-            fRing.style.strokeDashoffset = circumference * (1 - fRatio);
-            fRing.style.stroke = systemState.flow_rate_lpm > Q_MAX ? '#ff2a5f' : (systemState.mode === 'WARNING' ? '#ffb300' : '#00e5ff');
-            document.getElementById('val-flow').textContent = systemState.flow_rate_lpm.toFixed(1);
+            // Flow 1 Gauge (User Faucet, Max 15.0 L/min)
+            const f1Ratio = Math.min(1, Math.max(0, systemState.flow1_lpm / 15.0));
+            const f1Ring = document.getElementById('gauge-flow1-ring');
+            if (f1Ring) {
+                f1Ring.style.strokeDashoffset = circumference * (1 - f1Ratio);
+                f1Ring.style.stroke = systemState.flow1_lpm > 0.1 ? '#00ff9d' : '#00e5ff';
+            }
+            const f1Val = document.getElementById('val-flow1');
+            if (f1Val) f1Val.textContent = systemState.flow1_lpm.toFixed(1);
+
+            // Flow 2 Gauge (Main Line, Max 25.0 L/min)
+            const f2Ratio = Math.min(1, Math.max(0, systemState.flow2_lpm / 25.0));
+            const f2Ring = document.getElementById('gauge-flow2-ring');
+            if (f2Ring) {
+                f2Ring.style.strokeDashoffset = circumference * (1 - f2Ratio);
+                f2Ring.style.stroke = systemState.mode === 'BURST' ? '#ff2a5f' : '#00e5ff';
+            }
+            const f2Val = document.getElementById('val-flow2');
+            if (f2Val) f2Val.textContent = systemState.flow2_lpm.toFixed(1);
 
             // Center KPI Cards
             document.getElementById('kpi-volume').textContent = systemState.total_volume_liters.toLocaleString() + ' L';
@@ -954,25 +1011,31 @@
             document.getElementById('kpi-timer').textContent = `${systemState.continuous_flow_timer} / 1800s`;
 
             // Floating HUD Callouts
-            document.getElementById('callout-p').textContent = `${systemState.pressure_bar.toFixed(2)} Bar`;
-            document.getElementById('callout-f').textContent = `${systemState.flow_rate_lpm.toFixed(1)} L/min`;
+            const cp = document.getElementById('callout-p');
+            const cf1 = document.getElementById('callout-f1');
+            const cf2 = document.getElementById('callout-f2');
+            if (cp) cp.textContent = `${systemState.pressure_bar.toFixed(2)} Bar`;
+            if (cf1) cf1.textContent = `${systemState.flow1_lpm.toFixed(1)} L/min`;
+            if (cf2) cf2.textContent = `${systemState.flow2_lpm.toFixed(1)} L/min`;
 
-            const valveEl = document.getElementById('callout-valve');
+            const pumpEl = document.getElementById('callout-pump');
             const actEl = document.getElementById('callout-actuator');
             const zonesEl = document.getElementById('callout-zones');
 
-            if (systemState.valve_state === 'OPEN') {
-                valveEl.textContent = 'OPEN';
-                valveEl.className = 'text-emerald-400 font-bold';
-                actEl.textContent = 'MECHATRONIC READY';
-                zonesEl.textContent = systemState.mode === 'WARNING' ? 'MICRO-LEAK FLOW' : 'ACTIVE FLOW';
-                zonesEl.className = systemState.mode === 'WARNING' ? 'text-amber-300 font-semibold' : 'text-emerald-400 font-semibold';
+            if (systemState.pump_status === 'RUNNING') {
+                if (pumpEl) { pumpEl.textContent = 'RUNNING'; pumpEl.className = 'text-emerald-400 font-bold'; }
+                if (actEl) actEl.textContent = 'valve_status: OPEN';
+                if (zonesEl) {
+                    zonesEl.textContent = systemState.mode === 'WARNING' ? 'USER FAUCET OPEN (OK)' : 'NORMAL CIRCULATION';
+                    zonesEl.className = systemState.mode === 'WARNING' ? 'text-cyan-300 font-semibold' : 'text-emerald-400 font-semibold';
+                }
             } else {
-                valveEl.textContent = 'CLOSED';
-                valveEl.className = 'text-rose-400 font-bold';
-                actEl.textContent = 'SHUTOFF LOCKED';
-                zonesEl.textContent = 'ISOLATED (0 FLOW)';
-                zonesEl.className = 'text-rose-400 font-semibold';
+                if (pumpEl) { pumpEl.textContent = 'STOPPED'; pumpEl.className = 'text-rose-400 font-bold'; }
+                if (actEl) actEl.textContent = 'valve_status: CLOSED';
+                if (zonesEl) {
+                    zonesEl.textContent = 'PUMP STOPPED (LEAK)';
+                    zonesEl.className = 'text-rose-400 font-semibold';
+                }
             }
         }
 
