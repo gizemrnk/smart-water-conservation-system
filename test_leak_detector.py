@@ -2,84 +2,88 @@
 
 Run with:  python -m pytest -v
 """
+import importlib
+import sqlite3
+
 import pytest
 
 import leak_detector as ld
 from test_app import client, telemetry  # noqa: F401  (shared fixture)
 
+# Pressures relative to the setting, so the tests still pass after it is changed
+NORMAL = ld.LEAK_PRESSURE_BAR * 1.5
+LOW = ld.LEAK_PRESSURE_BAR * 0.5
 
-def run(readings, state=None):
-    """Feed (time, flow, pressure) readings; return final state and events."""
-    state = state or ld.DetectorState()
-    events = []
-    for now, flow, pressure in readings:
-        state, event = ld.evaluate(state, flow, pressure, now)
+
+def run(readings):
+    """Feed (time, flow1, flow2, pressure) readings; return the events."""
+    state, events = ld.DetectorState(), []
+    for now, flow1, flow2, pressure in readings:
+        state, event = ld.evaluate(state, flow2, pressure, now,
+                                   flow1_lpm=flow1, flow2_lpm=flow2)
         if event:
             events.append((now, event))
-    return state, events
+    return events
 
 
-def steady(flow, pressure, start, seconds, step=2):
-    return [(t, flow, pressure) for t in range(start, start + seconds + 1, step)]
+def steady(flow1, flow2, pressure, start, seconds, step=2):
+    return [(t, flow1, flow2, pressure)
+            for t in range(start, start + seconds + 1, step)]
 
 
-# --- Rules ------------------------------------------------------------------
+# --- The three scenarios ----------------------------------------------------
 
-def test_burst_needs_two_consecutive_readings():
-    _, events = run([(0, 18.5, 0.4)])
-    assert events == []
-    _, events = run([(0, 18.5, 0.4), (2, 18.5, 0.4)])
-    assert events == [(2, ld.BURST)]
+def test_normal_circulation_never_alerts():
+    # Two hours: the old 30 minute rule gave a false warning here
+    assert run(steady(0.0, 10.0, NORMAL, 0, 7200)) == []
 
 
-def test_single_spike_is_not_a_burst():
-    _, events = run([(0, 18.5, 0.4), (2, 4.8, 3.4), (4, 18.5, 0.4)])
-    assert events == []
+def test_open_faucet_is_not_a_leak_even_with_low_pressure():
+    assert run(steady(5.0, 5.0, LOW, 0, 7200)) == []
 
 
-@pytest.mark.parametrize("flow, pressure", [
-    (18.5, 3.4),   # high flow, normal pressure: heavy use
-    (4.8, 0.4),    # low pressure, normal flow: supply problem
-    (15.0, 0.4),   # exactly on the flow limit
-    (18.5, 1.2),   # exactly on the pressure limit
-])
-def test_not_a_burst(flow, pressure):
-    _, events = run(steady(flow, pressure, 0, 20))
-    assert events == []
+def test_leak_is_found_on_the_second_reading():
+    events = run(steady(0.0, 10.0, NORMAL, 0, 60) + steady(0.0, 5.0, LOW, 62, 2))
+    assert events == [(64, ld.LEAK)]
 
 
-def test_micro_leak_after_30_minutes_and_only_once():
-    _, events = run(steady(1.0, 3.15, 0, 3600))
-    assert events == [(1800, ld.MICRO_LEAK)]
+# --- Situations that look like a leak ---------------------------------------
+
+def test_one_low_reading_is_ignored():
+    readings = steady(0.0, 10.0, NORMAL, 0, 60) + [(62, 0.0, 10.0, LOW)]
+    assert run(readings + steady(0.0, 10.0, NORMAL, 64, 60)) == []
 
 
-def test_flow_that_stops_restarts_the_timer():
-    readings = (
-        steady(1.0, 3.15, 0, 1700)
-        + steady(0.0, 3.4, 1702, 4)
-        + steady(1.0, 3.15, 1708, 1700)
-    )
-    _, events = run(readings)
-    assert events == []
+def test_opening_the_faucet_between_two_readings_is_ignored():
+    # The pressure drops at once, flow 1 only shows up in the next reading
+    readings = steady(0.0, 10.0, NORMAL, 0, 60) + [(62, 0.0, 8.0, LOW)]
+    assert run(readings + steady(5.0, 5.0, LOW, 64, 60)) == []
 
 
-def test_one_bad_reading_does_not_restart_the_timer():
-    readings = steady(1.0, 3.15, 0, 1000) + [(1002, 0.0, 3.4)]
-    readings += steady(1.0, 3.15, 1004, 800)
-    _, events = run(readings)
-    assert events == [(1800, ld.MICRO_LEAK)]
+def test_pump_that_is_off_is_not_a_leak():
+    assert run(steady(0.0, 0.0, 0.0, 0, 600)) == []
 
 
-def test_flow_that_keeps_stopping_is_not_a_leak():
-    readings = [(t, 1.0 if t % 4 else 0.0, 3.2) for t in range(0, 3600, 2)]
-    _, events = run(readings)
-    assert events == []
+def test_pipes_filling_after_start_is_not_a_leak():
+    readings = steady(0.0, 0.0, 0.0, 0, 20) + steady(0.0, 6.0, LOW, 22, 4)
+    assert run(readings + steady(0.0, 10.0, NORMAL, 28, 60)) == []
 
 
-def test_lost_connection_restarts_the_timer():
-    readings = steady(1.0, 3.15, 0, 1000) + steady(1.0, 3.15, 1500, 1000)
-    _, events = run(readings)
-    assert events == []
+def test_leak_that_is_there_from_the_start_is_found():
+    assert run(steady(0.0, 5.0, LOW, 0, 60))[0] == (8, ld.LEAK)
+
+
+def test_leak_starts_when_the_faucet_closes():
+    events = run(steady(5.0, 5.0, LOW, 0, 60) + steady(0.0, 5.0, LOW, 62, 2))
+    assert events == [(64, ld.LEAK)]
+
+
+def test_pressure_exactly_on_the_limit_is_not_a_leak():
+    assert run(steady(0.0, 10.0, ld.LEAK_PRESSURE_BAR, 0, 60)) == []
+
+
+def test_without_flow1_nothing_is_reported():
+    assert run(steady(None, 10.0, LOW, 0, 60)) == []
 
 
 # --- Backend ----------------------------------------------------------------
@@ -91,71 +95,75 @@ def clock(monkeypatch):
     return now
 
 
-def send(client, clock, flow, pressure, after=2):
-    clock[0] += after
-    res = telemetry(client, flow_rate_lpm=flow, pressure_bar=pressure)
+def send(client, clock, flow1, flow2, pressure, times=1):
+    for _ in range(times):
+        clock[0] += 2
+        res = telemetry(client, flow_rate_lpm=flow2, pressure_bar=pressure,
+                        flow1_lpm=flow1, flow2_lpm=flow2)
     return res.get_json()["valve_status"]
 
 
-def alerts(client):
-    return client.get("/api/v1/alerts").get_json()
+def messages(client):
+    """Alert messages, newest first."""
+    return [a["message"] for a in client.get("/api/v1/alerts").get_json()]
 
 
-def test_burst_closes_the_valve_in_the_telemetry_reply(client, clock):
-    assert send(client, clock, 18.5, 0.4) == "OPEN"
-    assert send(client, clock, 18.5, 0.4) == "CLOSED"
-    send(client, clock, 18.5, 0.4)  # still leaking: no duplicate alert
-    assert [a["severity"] for a in alerts(client)] == ["critical"]
+def stop_pump(client, clock):
+    assert send(client, clock, 0.0, 10.0, NORMAL, times=5) == "OPEN"
+    assert send(client, clock, 0.0, 5.0, LOW) == "OPEN"
+    assert send(client, clock, 0.0, 5.0, LOW) == "CLOSED"
 
 
-def test_reset_starts_counting_again(client, clock):
-    send(client, clock, 18.5, 0.4)
-    send(client, clock, 18.5, 0.4)
-    client.post("/api/v1/reset")
-    assert send(client, clock, 18.5, 0.4) == "OPEN"
-    assert send(client, clock, 18.5, 0.4) == "CLOSED"
-
-
-def test_micro_leak_warns_and_keeps_the_valve_open(client, clock):
-    for _ in range(302):  # one reading every 6 s for just over 30 minutes
-        valve = send(client, clock, 1.0, 3.15, after=6)
-    assert valve == "OPEN"
-    assert [a["severity"] for a in alerts(client)] == ["warning"]
-    state = client.get("/api/v1/status").get_json()["state"]
-    assert state["alert_type"] == "WARNING"
-
-
-def close_valve(client, clock):
-    send(client, clock, 18.5, 0.4)
-    assert send(client, clock, 18.5, 0.4) == "CLOSED"
-
-
-def test_flow_with_closed_valve_raises_one_valve_fault(client, clock):
-    close_valve(client, clock)
-    for _ in range(5):  # 8 s of flow: the valve may still be moving
-        send(client, clock, 5.0, 0.4)
-    assert len(alerts(client)) == 1
-    for _ in range(20):
-        assert send(client, clock, 5.0, 0.4) == "CLOSED"
-    messages = [a["message"] for a in alerts(client)]  # newest first
-    assert messages == ["Pump stopped but water still flowing!", "Pipe Burst!"]
+def test_leak_stops_the_pump_in_the_telemetry_reply(client, clock):
+    stop_pump(client, clock)
+    send(client, clock, 0.0, 0.0, 0.0, times=30)  # no repeated alerts
+    assert messages(client) == ["Leak detected! Pump stopped"]
     state = client.get("/api/v1/status").get_json()["state"]
     assert state["alert_type"] == "CRITICAL"
-    assert state["message"] == "Pump stopped but water still flowing!"
+    assert state["pump_status"] == "STOPPED"
 
 
-def test_valve_that_closes_properly_is_not_a_fault(client, clock):
-    close_valve(client, clock)
-    send(client, clock, 6.0, 0.4)  # still closing
-    for _ in range(20):
-        send(client, clock, 0.0, 0.4)
-    assert len(alerts(client)) == 1
+def test_normal_and_faucet_keep_the_pump_running(client, clock):
+    assert send(client, clock, 0.0, 10.0, NORMAL, times=20) == "OPEN"
+    assert send(client, clock, 5.0, 5.0, LOW, times=20) == "OPEN"
+    assert messages(client) == []
 
 
-def test_valve_fault_can_be_raised_again_after_reset(client, clock):
-    for _ in range(2):
-        close_valve(client, clock)
-        for _ in range(8):
-            send(client, clock, 5.0, 0.4)
-        client.post("/api/v1/reset")
-    assert len(alerts(client)) == 4
+def test_reset_after_the_leak_is_fixed_keeps_the_pump_running(client, clock):
+    stop_pump(client, clock)
+    send(client, clock, 0.0, 0.0, 0.0, times=5)
+    client.post("/api/v1/reset")
+    send(client, clock, 0.0, 0.0, 0.0)          # measured before the pump started
+    send(client, clock, 0.0, 6.0, LOW, times=2)  # pipes are filling
+    assert send(client, clock, 0.0, 10.0, NORMAL, times=20) == "OPEN"
+    assert len(messages(client)) == 1
+
+
+def test_reset_with_the_leak_still_open_stops_the_pump_again(client, clock):
+    stop_pump(client, clock)
+    client.post("/api/v1/reset")
+    assert send(client, clock, 0.0, 5.0, LOW, times=6) == "CLOSED"
+    assert len(messages(client)) == 2
+
+
+def test_flow_with_stopped_pump_raises_one_pump_fault(client, clock):
+    stop_pump(client, clock)
+    send(client, clock, 0.0, 5.0, LOW, times=5)  # 8 s: pipes may be draining
+    assert len(messages(client)) == 1
+    send(client, clock, 0.0, 5.0, LOW, times=20)
+    assert messages(client) == ["Pump stopped but water still flowing!",
+                                "Leak detected! Pump stopped"]
+
+
+def test_database_of_the_old_rules_is_upgraded(client, clock, monkeypatch):
+    import app as app_module
+    import database
+    conn = sqlite3.connect(database.DATABASE)
+    conn.execute("DROP TABLE detector_state")
+    conn.execute("CREATE TABLE detector_state (device_id TEXT PRIMARY KEY, "
+                 "last_seen REAL, burst_count INTEGER, micro_reported INTEGER)")
+    conn.execute("INSERT INTO detector_state VALUES ('ESP32_01', 1, 0, 0)")
+    conn.commit()
+    conn.close()
+    importlib.reload(app_module)  # simulates restarting the server
+    stop_pump(app_module.app.test_client(), clock)

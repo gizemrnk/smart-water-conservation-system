@@ -71,20 +71,22 @@ def init_db():
             )
         """)
 
-        # Leak detector counters, so a restart does not lose them
+        # Leak detector counters, so a restart does not lose them. They only
+        # cover the last seconds, so the table of the old rules is just replaced
+        columns = [row["name"] for row in
+                   conn.execute("PRAGMA table_info(detector_state)")]
+        if "burst_count" in columns:
+            conn.execute("DROP TABLE detector_state")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS detector_state (
                 device_id TEXT PRIMARY KEY,
                 last_seen REAL,
-                burst_count INTEGER NOT NULL DEFAULT 0,
                 flow_since REAL,
-                outside_count INTEGER NOT NULL DEFAULT 0,
-                micro_reported INTEGER NOT NULL DEFAULT 0
+                leak_count INTEGER NOT NULL DEFAULT 0,
+                stopped_flow_since REAL,
+                fault_reported INTEGER NOT NULL DEFAULT 0
             )
         """)
-        _add_column_if_missing(conn, "detector_state", "closed_flow_since", "REAL")
-        _add_column_if_missing(conn, "detector_state", "fault_reported",
-                               "INTEGER NOT NULL DEFAULT 0")
 
 
 if __name__ == "__main__":
