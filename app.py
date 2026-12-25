@@ -118,8 +118,7 @@ def run_leak_detection(conn, device_id, flow_rate, pressure,
     if row is not None:
         values = dict(row)
         del values["device_id"]
-        for flag in ("micro_reported", "fault_reported"):
-            values[flag] = bool(values[flag])
+        values["fault_reported"] = bool(values["fault_reported"])
         previous = leak_detector.DetectorState(**values)
 
     if state["valve_status"] == "CLOSED":
@@ -140,15 +139,12 @@ def run_leak_detection(conn, device_id, flow_rate, pressure,
         tuple(fields.values()),
     )
 
-    if event == leak_detector.BURST:
+    if event == leak_detector.LEAK:
         save_alert(conn, device_id, "CRITICAL", "critical",
-                   "Pipe Burst!", pressure, flow_rate)
-    elif event == leak_detector.VALVE_FAULT:
+                   "Leak detected! Pump stopped", pressure, flow_rate)
+    elif event == leak_detector.PUMP_FAULT:
         save_alert(conn, device_id, "CRITICAL", "critical",
                    "Pump stopped but water still flowing!", pressure, flow_rate)
-    elif event == leak_detector.MICRO_LEAK:
-        save_alert(conn, device_id, "WARNING", "warning",
-                   "Micro-leak (>30 min)", pressure, flow_rate)
 
 
 DASHBOARD_DIRS = [
