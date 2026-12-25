@@ -147,3 +147,57 @@ def test_state_survives_restart(client, monkeypatch):
 def test_dashboard_is_served(client):
     res = client.get("/")
     assert res.status_code == 200
+
+
+# --- Two flow sensors (flow1 = user faucet, flow2 = main line) ---------------
+
+def test_two_flows_are_saved_and_shown_in_status(client):
+    res = telemetry(client, flow_rate_lpm=10.0, flow1_lpm=0.0, flow2_lpm=10.0)
+    assert res.status_code == 201
+    latest = client.get("/api/v1/telemetry/latest").get_json()
+    assert latest["flow1_lpm"] == 0.0
+    assert latest["flow2_lpm"] == 10.0
+    state = client.get("/api/v1/status").get_json()["state"]
+    assert state["flow1_lpm"] == 0.0
+    assert state["flow2_lpm"] == 10.0
+
+
+def test_old_format_without_two_flows_still_works(client):
+    assert telemetry(client).status_code == 201
+    state = client.get("/api/v1/status").get_json()["state"]
+    assert state["flow1_lpm"] is None
+    assert state["flow2_lpm"] is None
+
+
+@pytest.mark.parametrize("overrides", [
+    {"flow1_lpm": -1},
+    {"flow2_lpm": "5"},
+    {"flow1_lpm": True},
+])
+def test_invalid_two_flows_are_rejected(client, overrides):
+    assert telemetry(client, **overrides).status_code == 400
+
+
+def test_two_flows_are_passed_to_leak_rule(client, monkeypatch):
+    import leak_detector
+    received = {}
+
+    def fake_rule(state, flow_lpm, pressure_bar, now,
+                  flow1_lpm=None, flow2_lpm=None):
+        received.update(flow1_lpm=flow1_lpm, flow2_lpm=flow2_lpm)
+        return state, None
+
+    monkeypatch.setattr(leak_detector, "evaluate", fake_rule)
+    telemetry(client, flow1_lpm=4.5, flow2_lpm=5.0)
+    assert received == {"flow1_lpm": 4.5, "flow2_lpm": 5.0}
+
+
+def test_pump_status_follows_valve_status(client):
+    telemetry(client)
+    assert client.get("/api/v1/status").get_json()["state"]["pump_status"] == "RUNNING"
+    alert(client)
+    state = client.get("/api/v1/status").get_json()["state"]
+    assert state["valve_status"] == "CLOSED"
+    assert state["pump_status"] == "STOPPED"
+    client.post("/api/v1/reset")
+    assert client.get("/api/v1/status").get_json()["state"]["pump_status"] == "RUNNING"

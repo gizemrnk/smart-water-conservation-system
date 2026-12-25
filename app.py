@@ -1,3 +1,4 @@
+import inspect
 import math
 import os
 import time
@@ -98,7 +99,16 @@ def clear_detector(conn, device_id):
     conn.execute("DELETE FROM detector_state WHERE device_id = ?", (device_id,))
 
 
-def run_leak_detection(conn, device_id, flow_rate, pressure):
+def call_detector(rule, *args, **sensor_values):
+    """Call one of Onur's rules, passing flow1_lpm / flow2_lpm only if the
+    rule accepts them. So the backend keeps working while the rule changes."""
+    accepted = inspect.signature(rule).parameters
+    extra = {k: v for k, v in sensor_values.items() if k in accepted}
+    return rule(*args, **extra)
+
+
+def run_leak_detection(conn, device_id, flow_rate, pressure,
+                       flow1=None, flow2=None):
     state = get_device_state(conn, device_id)
 
     row = conn.execute(
@@ -113,12 +123,14 @@ def run_leak_detection(conn, device_id, flow_rate, pressure):
         previous = leak_detector.DetectorState(**values)
 
     if state["valve_status"] == "CLOSED":
-        current, event = leak_detector.evaluate_closed(
-            previous, flow_rate, time.time()
+        current, event = call_detector(
+            leak_detector.evaluate_closed, previous, flow_rate, time.time(),
+            flow1_lpm=flow1, flow2_lpm=flow2,
         )
     else:
-        current, event = leak_detector.evaluate(
-            previous, flow_rate, pressure, time.time()
+        current, event = call_detector(
+            leak_detector.evaluate, previous, flow_rate, pressure, time.time(),
+            flow1_lpm=flow1, flow2_lpm=flow2,
         )
 
     fields = {"device_id": device_id, **asdict(current)}
@@ -133,7 +145,7 @@ def run_leak_detection(conn, device_id, flow_rate, pressure):
                    "Pipe Burst!", pressure, flow_rate)
     elif event == leak_detector.VALVE_FAULT:
         save_alert(conn, device_id, "CRITICAL", "critical",
-                   "Valve closed but water still flowing!", pressure, flow_rate)
+                   "Pump stopped but water still flowing!", pressure, flow_rate)
     elif event == leak_detector.MICRO_LEAK:
         save_alert(conn, device_id, "WARNING", "warning",
                    "Micro-leak (>30 min)", pressure, flow_rate)
@@ -183,18 +195,26 @@ def add_telemetry():
     if not (is_valid_number(flow_rate) and is_valid_number(pressure)):
         return jsonify({"error": "Invalid sensor values"}), 400
 
+    # Optional: flow1 = user faucet, flow2 = main line
+    flow1 = data.get("flow1_lpm")
+    flow2 = data.get("flow2_lpm")
+    for value in (flow1, flow2):
+        if value is not None and not is_valid_number(value):
+            return jsonify({"error": "Invalid sensor values"}), 400
+
     device_id = device_id.strip()
 
     with get_connection() as conn:
         cursor = conn.execute(
             """
-            INSERT INTO telemetry (device_id, flow_rate_lpm, pressure_bar)
-            VALUES (?, ?, ?)
+            INSERT INTO telemetry
+            (device_id, flow_rate_lpm, pressure_bar, flow1_lpm, flow2_lpm)
+            VALUES (?, ?, ?, ?, ?)
             """,
-            (device_id, flow_rate, pressure),
+            (device_id, flow_rate, pressure, flow1, flow2),
         )
         reading_id = cursor.lastrowid
-        run_leak_detection(conn, device_id, flow_rate, pressure)
+        run_leak_detection(conn, device_id, flow_rate, pressure, flow1, flow2)
         state = get_device_state(conn, device_id)
 
     return jsonify({
@@ -336,7 +356,12 @@ def get_status():
             "device_id": device_id,
             "pressure_bar": latest["pressure_bar"] if latest else 0.0,
             "flow_rate_lpm": latest["flow_rate_lpm"] if latest else 0.0,
+            "flow1_lpm": latest["flow1_lpm"] if latest else None,
+            "flow2_lpm": latest["flow2_lpm"] if latest else None,
             "valve_status": state["valve_status"],
+            # Same command as valve_status, in the words the dashboard shows
+            "pump_status": "STOPPED" if state["valve_status"] == "CLOSED"
+                           else "RUNNING",
             "alert_type": state["active_alert"],
             "message": state["message"],
             "timestamp": latest["timestamp"] if latest else None,

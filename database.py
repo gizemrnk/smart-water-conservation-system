@@ -42,6 +42,11 @@ def init_db():
             )
         """)
 
+        # Two flow sensors: flow1 = user faucet, flow2 = main line.
+        # Optional, so readings from the older ESP32 format still work.
+        _add_column_if_missing(conn, "telemetry", "flow1_lpm", "REAL")
+        _add_column_if_missing(conn, "telemetry", "flow2_lpm", "REAL")
+
         _add_column_if_missing(conn, "alerts", "message", "TEXT")
         _add_column_if_missing(conn, "alerts", "pressure_bar", "REAL")
         _add_column_if_missing(conn, "alerts", "flow_rate_lpm", "REAL")

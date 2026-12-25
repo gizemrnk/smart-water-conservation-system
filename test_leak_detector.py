@@ -138,10 +138,10 @@ def test_flow_with_closed_valve_raises_one_valve_fault(client, clock):
     for _ in range(20):
         assert send(client, clock, 5.0, 0.4) == "CLOSED"
     messages = [a["message"] for a in alerts(client)]  # newest first
-    assert messages == ["Valve closed but water still flowing!", "Pipe Burst!"]
+    assert messages == ["Pump stopped but water still flowing!", "Pipe Burst!"]
     state = client.get("/api/v1/status").get_json()["state"]
     assert state["alert_type"] == "CRITICAL"
-    assert state["message"] == "Valve closed but water still flowing!"
+    assert state["message"] == "Pump stopped but water still flowing!"
 
 
 def test_valve_that_closes_properly_is_not_a_fault(client, clock):
